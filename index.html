@@ -138,7 +138,7 @@ input,select{width:100%;min-height:46px;font-size:16px;border:1px solid var(--li
     <button type="button" class="mic" id="mic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg><span id="miclbl">Falar com Meu assessor</span></button>
     <div id="vbox" hidden>
       <p id="vhint">Fale ou digite, por exemplo: “gastei R$ 50 de uber no pix”.</p>
-      <div class="vr"><input id="vtxt" enterkeyhint="done" autocomplete="off" aria-label="O que você gastou ou recebeu"><button type="button" id="vgo">Preencher</button></div>
+      <div class="vr"><input id="vtxt" enterkeyhint="done" autocomplete="off" aria-label="O que você gastou ou recebeu"><button type="button" id="vgo">Lançar</button></div>
     </div>
     <p class="ok" id="vok" hidden></p>
     <div class="seg" role="group" aria-label="Tipo">
@@ -224,7 +224,7 @@ const idbSet=async(k,v)=>{const d=await idb;if(!d)return;return new Promise(r=>{
 const persist=()=>{save(LS,items);idbSet('items',items)};
 let type='out',cat='Alimentação',editing=null;
 let ym=today().slice(0,7);
-let lastDel=null,tTimer;
+let undoFn=null,tTimer;
 
 function chips(){
   if(!CATS[type].includes(cat))cat=CATS[type][0];
@@ -246,9 +246,9 @@ function put(tx){items[tx.id]=tx;persist();render()}
 function del(id){
   const tx=items[id];if(!tx)return;
   delete items[id];persist();
-  lastDel=tx;toast('Movimentação excluída');render();
+  toast('Movimentação excluída',()=>put(tx));render();
 }
-function toast(m){$('tmsg').textContent=m;$('toast').classList.add('on');clearTimeout(tTimer);tTimer=setTimeout(()=>$('toast').classList.remove('on'),6000)}
+function toast(m,fn){undoFn=fn||null;$('tundo').hidden=!fn;$('tmsg').textContent=m;$('toast').classList.add('on');clearTimeout(tTimer);tTimer=setTimeout(()=>$('toast').classList.remove('on'),6000)}
 
 function monthLabel(){const [y,m]=ym.split('-');return new Date(+y,+m-1,1).toLocaleDateString('pt-BR',{month:'long',year:'numeric'})}
 function dayLabel(d){const t=today();const y=new Date();y.setDate(y.getDate()-1);
@@ -329,7 +329,7 @@ $('list').addEventListener('click',e=>{
     $('ftitle').textContent='Editar movimentação';$('cancel').hidden=false;setType(t.type);
     $('f').scrollIntoView({behavior:'smooth',block:'start'});$('amt').focus({preventScroll:true})}
 });
-$('tundo').addEventListener('click',()=>{if(lastDel){const t=lastDel;lastDel=null;put(t)}$('toast').classList.remove('on')});
+$('tundo').addEventListener('click',()=>{const f=undoFn;undoFn=null;if(f)f();$('toast').classList.remove('on')});
 $('prev').addEventListener('click',()=>{const [y,m]=ym.split('-').map(Number);const d=new Date(y,m-2,1);ym=d.getFullYear()+'-'+pad(d.getMonth()+1);render()});
 $('next').addEventListener('click',()=>{const [y,m]=ym.split('-').map(Number);const d=new Date(y,m,1);ym=d.getFullYear()+'-'+pad(d.getMonth()+1);render()});
 $('cmp').addEventListener('click',e=>{const b=e.target.closest('.mo');if(b){ym=b.dataset.m;render()}});
@@ -353,10 +353,18 @@ function aplicarFala(texto){
   if(r.date)$('date').value=r.date;
   if(r.pay)$('pay').value=r.pay;
   $('err').textContent='';$('vbox').hidden=true;
-  const v=$('vok');v.hidden=false;
+  const v=$('vok');
+  if(r.amount){
+    const tx={id:uid(),type,amount:r.amount,desc:$('desc').value.trim().slice(0,80),cat,pay:$('pay').value,date:$('date').value||today(),ts:Date.now()};
+    put(tx);if(!tx.date.startsWith(ym)){ym=tx.date.slice(0,7);render()}
+    resetForm();v.hidden=true;
+    toast(`✓ ${tx.type==='in'?'Entrada':'Saída'} de ${brl(tx.amount)} · ${tx.cat}`,()=>{delete items[tx.id];persist();render()});
+    return;
+  }
+  v.hidden=false;
   v.textContent=r.amount?`Entendi: ${r.type==='in'?'entrada':'saída'} de ${brl(r.amount)} em ${cat}. Confira e toque em ${r.type==='in'?'Adicionar entrada':'Adicionar saída'}.`:'Não entendi o valor. Digite o valor e confira os campos.';
   v.style.color=r.amount?'':'var(--out)';
-  $('f').scrollIntoView({behavior:'smooth',block:'start'});
+  $('f').scrollIntoView({behavior:'smooth',block:'start'});$('amt').focus();
 }
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;let rec=null,ouvindo=false;
 function caixaTexto(msg){$('vbox').hidden=false;$('vhint').textContent=msg;$('vtxt').value='';$('vtxt').focus()}
@@ -364,15 +372,15 @@ function pararMic(){ouvindo=false;$('mic').classList.remove('on');$('miclbl').te
 $('mic').addEventListener('click',()=>{
   $('vok').hidden=true;
   if(ouvindo){rec&&rec.stop();return}
-  if(!SR){caixaTexto('Toque no microfone 🎤 do teclado, fale e depois toque em Preencher. Ex.: “gastei R$ 50 de uber no pix”.');return}
+  if(!SR){caixaTexto('Toque no microfone 🎤 do teclado, fale e depois toque em Lançar. Ex.: “gastei R$ 50 de uber no pix”.');return}
   try{
     rec=new SR();rec.lang='pt-BR';rec.interimResults=true;rec.maxAlternatives=1;rec.continuous=false;
     let final='';
     rec.onresult=e=>{let t='';for(const r of e.results)t+=r[0].transcript;final=t;$('miclbl').textContent='“'+t+'”'};
-    rec.onerror=e=>{pararMic();if(e.error!=='no-speech'&&e.error!=='aborted')caixaTexto('O microfone não funcionou aqui. Toque no 🎤 do teclado, fale e depois toque em Preencher.')};
+    rec.onerror=e=>{pararMic();if(e.error!=='no-speech'&&e.error!=='aborted')caixaTexto('O microfone não funcionou aqui. Toque no 🎤 do teclado, fale e depois toque em Lançar.')};
     rec.onend=()=>{pararMic();if(final)aplicarFala(final)};
     rec.start();ouvindo=true;$('mic').classList.add('on');$('miclbl').textContent='Ouvindo… fale agora';
-  }catch(e){pararMic();caixaTexto('Toque no microfone 🎤 do teclado, fale e depois toque em Preencher.')}
+  }catch(e){pararMic();caixaTexto('Toque no microfone 🎤 do teclado, fale e depois toque em Lançar.')}
 });
 $('vgo').addEventListener('click',()=>{const t=$('vtxt').value.trim();if(t)aplicarFala(t)});
 $('vtxt').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('vgo').click()}});
