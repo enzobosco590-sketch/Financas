@@ -68,10 +68,6 @@ input,select{width:100%;min-height:46px;font-size:16px;border:1px solid var(--li
 .mic svg{width:22px;height:22px}
 .mic.on{background:var(--acc);color:#fff;animation:pul 1.2s infinite}
 @keyframes pul{50%{opacity:.75}}
-#vbox{margin:-4px 0 14px;padding:12px;border-radius:14px;background:var(--soft)}
-#vbox p{margin:0 0 8px;font-size:14px;color:var(--mute)}
-#vbox .vr{display:flex;gap:8px}#vbox .vr input{flex:1}
-#vbox .vr button{border:0;border-radius:12px;padding:0 14px;background:var(--in);color:#fff;font-weight:600}
 .ok{color:var(--in);font-size:14px;margin:-4px 0 12px;font-weight:500}
 .err{color:var(--out);font-size:14px;min-height:20px;margin:6px 0 0}
 .side{display:grid;gap:20px}
@@ -136,10 +132,6 @@ input,select{width:100%;min-height:46px;font-size:16px;border:1px solid var(--li
   <form class="card" id="f" novalidate>
     <h2 id="ftitle">Nova movimentação</h2>
     <button type="button" class="mic" id="mic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg><span id="miclbl">Falar com Meu assessor</span></button>
-    <div id="vbox" hidden>
-      <p id="vhint">Fale ou digite, por exemplo: “gastei R$ 50 de uber no pix”.</p>
-      <div class="vr"><input id="vtxt" enterkeyhint="done" autocomplete="off" aria-label="O que você gastou ou recebeu"><button type="button" id="vgo">Lançar</button></div>
-    </div>
     <p class="ok" id="vok" hidden></p>
     <div class="seg" role="group" aria-label="Tipo">
       <button type="button" class="in" data-t="in" aria-pressed="false">+ Entrada</button>
@@ -352,7 +344,7 @@ function aplicarFala(texto){
   $('desc').value=r.desc||'';
   if(r.date)$('date').value=r.date;
   if(r.pay)$('pay').value=r.pay;
-  $('err').textContent='';$('vbox').hidden=true;
+  $('err').textContent='';
   const v=$('vok');
   if(r.amount){
     const tx={id:uid(),type,amount:r.amount,desc:$('desc').value.trim().slice(0,80),cat,pay:$('pay').value,date:$('date').value||today(),ts:Date.now()};
@@ -361,29 +353,24 @@ function aplicarFala(texto){
     toast(`✓ ${tx.type==='in'?'Entrada':'Saída'} de ${brl(tx.amount)} · ${tx.cat}`,()=>{delete items[tx.id];persist();render()});
     return;
   }
-  v.hidden=false;
-  v.textContent=r.amount?`Entendi: ${r.type==='in'?'entrada':'saída'} de ${brl(r.amount)} em ${cat}. Confira e toque em ${r.type==='in'?'Adicionar entrada':'Adicionar saída'}.`:'Não entendi o valor. Digite o valor e confira os campos.';
-  v.style.color=r.amount?'':'var(--out)';
-  $('f').scrollIntoView({behavior:'smooth',block:'start'});$('amt').focus();
+  resetForm();
+  toast('Não entendi o valor de “'+texto+'”. Toque no microfone e fale de novo.');
 }
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;let rec=null,ouvindo=false;
-function caixaTexto(msg){$('vbox').hidden=false;$('vhint').textContent=msg;$('vtxt').value='';$('vtxt').focus()}
 function pararMic(){ouvindo=false;$('mic').classList.remove('on');$('miclbl').textContent='Falar com Meu assessor'}
 $('mic').addEventListener('click',()=>{
   $('vok').hidden=true;
   if(ouvindo){rec&&rec.stop();return}
-  if(!SR){caixaTexto('Toque no microfone 🎤 do teclado, fale e depois toque em Lançar. Ex.: “gastei R$ 50 de uber no pix”.');return}
+  if(!SR){toast('Este aparelho não liberou o microfone para o app.');return}
   try{
     rec=new SR();rec.lang='pt-BR';rec.interimResults=true;rec.maxAlternatives=1;rec.continuous=false;
     let final='';
     rec.onresult=e=>{let t='';for(const r of e.results)t+=r[0].transcript;final=t;$('miclbl').textContent='“'+t+'”'};
-    rec.onerror=e=>{pararMic();if(e.error!=='no-speech'&&e.error!=='aborted')caixaTexto('O microfone não funcionou aqui. Toque no 🎤 do teclado, fale e depois toque em Lançar.')};
+    rec.onerror=e=>{pararMic();if(e.error!=='no-speech'&&e.error!=='aborted')toast(e.error==='not-allowed'||e.error==='service-not-allowed'?'Permita o microfone para o app nos Ajustes do iPhone.':'O microfone falhou. Toque e fale de novo.')};
     rec.onend=()=>{pararMic();if(final)aplicarFala(final)};
     rec.start();ouvindo=true;$('mic').classList.add('on');$('miclbl').textContent='Ouvindo… fale agora';
-  }catch(e){pararMic();caixaTexto('Toque no microfone 🎤 do teclado, fale e depois toque em Lançar.')}
+  }catch(e){pararMic();toast('O microfone falhou. Toque e fale de novo.')}
 });
-$('vgo').addEventListener('click',()=>{const t=$('vtxt').value.trim();if(t)aplicarFala(t)});
-$('vtxt').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('vgo').click()}});
 // atalho: abrir o app com ?falar=frase já preenche
 {const u=new URLSearchParams(location.search).get('falar');if(u){history.replaceState(null,'',location.pathname);setTimeout(()=>aplicarFala(u),50)}}
 
@@ -414,7 +401,11 @@ $('impf').addEventListener('change',async e=>{
   persist();render();
   try{if(navigator.storage&&navigator.storage.persist){persisted=await navigator.storage.persisted()||await navigator.storage.persist();syncLabel()}}catch(e){}
 })();
-if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+if('serviceWorker' in navigator){
+  const tinha=!!navigator.serviceWorker.controller;let recarregou=false;
+  navigator.serviceWorker.addEventListener('controllerchange',()=>{if(tinha&&!recarregou){recarregou=true;location.reload()}});
+  navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>{r.update();document.addEventListener('visibilitychange',()=>{if(!document.hidden)r.update()})}).catch(()=>{});
+}
 }
 </script>
 </body>
