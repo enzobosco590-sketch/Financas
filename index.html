@@ -160,7 +160,7 @@ input,select{width:100%;min-height:46px;font-size:16px;border:1px solid var(--li
         <select id="ft" aria-label="Filtrar tipo"><option value="">Tudo</option><option value="in">Entradas</option><option value="out">Saídas</option></select>
       </div>
       <div id="list"></div>
-      <div class="foot"><span><span id="sync">Carregando…</span> · versão 7</span><button class="ghost" id="copy" type="button">Copiar mês (planilha)</button></div>
+      <div class="foot"><span><span id="sync">Carregando…</span> · versão 8</span><button class="ghost" id="copy" type="button">Copiar mês (planilha)</button></div>
     </section>
     <section class="card" aria-labelledby="h-bk">
       <h2 id="h-bk">Seus dados</h2>
@@ -357,36 +357,39 @@ function aplicarFala(texto){
   toast('Não entendi o valor de “'+texto+'”. Toque no microfone e fale de novo.');
 }
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
-// O iPhone, no app da Tela de Início, só libera o reconhecimento de voz uma vez por
-// abertura. Então o microfone fica ligado numa sessão contínua: você toca uma vez e
-// pode falar várias movimentações seguidas; cada frase é lançada após ~1,5 s de silêncio.
-let rec=null,ligado=false,feitoAte=0,ultimo='',silTimer=null;
-function micUI(){$('mic').classList.toggle('on',ligado);$('miclbl').textContent=ligado?'Ouvindo… fale (toque para desligar)':'Falar com Meu assessor'}
-function processar(){
-  const novo=ultimo.slice(feitoAte).trim();feitoAte=ultimo.length;
-  if(novo)aplicarFala(novo);
-}
+// No iPhone (app da Tela de Início), depois que o reconhecimento de voz é parado ele
+// não volta a funcionar até reabrir o app. Então ele é ligado uma vez e NUNCA parado:
+// o botão só pausa/retoma o lançamento das falas. Dentro da mesma sessão, funciona
+// para quantas falas quiser.
+let rec=null,sessao=false,ligado=false,feitoAte=0,ultimo='',silTimer=null,vigia=null;
+function micUI(){$('mic').classList.toggle('on',ligado);$('miclbl').textContent=ligado?'Ouvindo… fale (toque para pausar)':'Falar com Meu assessor'}
+function processar(){const novo=ultimo.slice(feitoAte).trim();feitoAte=ultimo.length;if(novo&&ligado)aplicarFala(novo)}
 function criar(){
   const r=new SR();r.lang='pt-BR';r.interimResults=true;r.continuous=true;r.maxAlternatives=1;
-  r.onresult=e=>{let t='';for(let i=0;i<e.results.length;i++)t+=e.results[i][0].transcript+' ';
-    if(t.length<feitoAte)feitoAte=0;            // o iPhone às vezes recomeça a lista
-    ultimo=t;const parcial=t.slice(feitoAte).trim();
+  r.onstart=()=>{sessao=true};
+  r.onresult=e=>{clearTimeout(vigia);let t='';for(let i=0;i<e.results.length;i++)t+=e.results[i][0].transcript+' ';
+    if(t.length<feitoAte)feitoAte=0;
+    ultimo=t;
+    if(!ligado){feitoAte=t.length;return}          // pausado: ignora o que ouvir
+    const parcial=t.slice(feitoAte).trim();
     if(parcial)$('miclbl').textContent='“'+parcial+'”';
     clearTimeout(silTimer);silTimer=setTimeout(()=>{processar();micUI()},1500)};
   r.onerror=e=>{if(e.error==='not-allowed'||e.error==='service-not-allowed'){ligado=false;micUI();toast('Permita o microfone para o app nos Ajustes do iPhone.')}};
-  r.onend=()=>{clearTimeout(silTimer);processar();feitoAte=0;ultimo='';
-    if(ligado){try{r.start();return}catch(e){}}   // tenta continuar ouvindo
+  r.onend=()=>{clearTimeout(silTimer);processar();sessao=false;feitoAte=0;ultimo='';
+    if(rec===r){try{r.start();return}catch(e){}}  // tenta seguir ouvindo
     ligado=false;micUI()};
   return r;
 }
 $('mic').addEventListener('click',()=>{
   $('vok').hidden=true;
   if(!SR){toast('Este aparelho não liberou o microfone para o app.');return}
-  if(ligado){ligado=false;clearTimeout(silTimer);processar();try{rec.stop()}catch(e){}micUI();return}
-  if(!rec)rec=criar();
-  feitoAte=0;ultimo='';
-  try{rec.start()}catch(e){try{rec.abort()}catch(_){}rec=criar();try{rec.start()}catch(_){toast('O microfone falhou. Feche e abra o app.');return}}
-  ligado=true;micUI();
+  if(ligado){clearTimeout(silTimer);processar();ligado=false;micUI();return}   // pausa, sem parar
+  feitoAte=ultimo.length;ligado=true;micUI();
+  if(sessao&&rec)return;                                                       // retoma na mesma sessão
+  if(rec){const v=rec;rec=null;v.onend=null;try{v.abort()}catch(e){}}
+  rec=criar();
+  try{rec.start()}catch(e){ligado=false;micUI();toast('O microfone falhou. Feche e abra o app.');return}
+  clearTimeout(vigia);vigia=setTimeout(()=>{if(ligado&&!ultimo)toast('Se o microfone não responder, feche e abra o app.')},8000);
 });
 // atalho: abrir o app com ?falar=frase já preenche
 {const u=new URLSearchParams(location.search).get('falar');if(u){history.replaceState(null,'',location.pathname);setTimeout(()=>aplicarFala(u),50)}}
