@@ -160,7 +160,7 @@ input,select{width:100%;min-height:46px;font-size:16px;border:1px solid var(--li
         <select id="ft" aria-label="Filtrar tipo"><option value="">Tudo</option><option value="in">Entradas</option><option value="out">Saídas</option></select>
       </div>
       <div id="list"></div>
-      <div class="foot"><span><span id="sync">Carregando…</span> · versão 6</span><button class="ghost" id="copy" type="button">Copiar mês (planilha)</button></div>
+      <div class="foot"><span><span id="sync">Carregando…</span> · versão 7</span><button class="ghost" id="copy" type="button">Copiar mês (planilha)</button></div>
     </section>
     <section class="card" aria-labelledby="h-bk">
       <h2 id="h-bk">Seus dados</h2>
@@ -357,33 +357,36 @@ function aplicarFala(texto){
   toast('Não entendi o valor de “'+texto+'”. Toque no microfone e fale de novo.');
 }
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
-let rec=null,ouvindo=false,sess=0,silTimer=null,maxTimer=null;
-function pararMic(){ouvindo=false;clearTimeout(silTimer);clearTimeout(maxTimer);$('mic').classList.remove('on');$('miclbl').textContent='Falar com Meu assessor'}
-function soltar(r){if(!r)return;r.onresult=r.onerror=r.onend=null;try{r.abort()}catch(e){}}
-// No iPhone o reconhecimento às vezes não termina sozinho e trava a próxima fala.
-// Por isso: um reconhecimento novo a cada toque, o anterior é liberado, e o app
-// mesmo decide que você terminou (1,5 s de silêncio) e lança.
+// O iPhone, no app da Tela de Início, só libera o reconhecimento de voz uma vez por
+// abertura. Então o microfone fica ligado numa sessão contínua: você toca uma vez e
+// pode falar várias movimentações seguidas; cada frase é lançada após ~1,5 s de silêncio.
+let rec=null,ligado=false,feitoAte=0,ultimo='',silTimer=null;
+function micUI(){$('mic').classList.toggle('on',ligado);$('miclbl').textContent=ligado?'Ouvindo… fale (toque para desligar)':'Falar com Meu assessor'}
+function processar(){
+  const novo=ultimo.slice(feitoAte).trim();feitoAte=ultimo.length;
+  if(novo)aplicarFala(novo);
+}
+function criar(){
+  const r=new SR();r.lang='pt-BR';r.interimResults=true;r.continuous=true;r.maxAlternatives=1;
+  r.onresult=e=>{let t='';for(let i=0;i<e.results.length;i++)t+=e.results[i][0].transcript+' ';
+    if(t.length<feitoAte)feitoAte=0;            // o iPhone às vezes recomeça a lista
+    ultimo=t;const parcial=t.slice(feitoAte).trim();
+    if(parcial)$('miclbl').textContent='“'+parcial+'”';
+    clearTimeout(silTimer);silTimer=setTimeout(()=>{processar();micUI()},1500)};
+  r.onerror=e=>{if(e.error==='not-allowed'||e.error==='service-not-allowed'){ligado=false;micUI();toast('Permita o microfone para o app nos Ajustes do iPhone.')}};
+  r.onend=()=>{clearTimeout(silTimer);processar();feitoAte=0;ultimo='';
+    if(ligado){try{r.start();return}catch(e){}}   // tenta continuar ouvindo
+    ligado=false;micUI()};
+  return r;
+}
 $('mic').addEventListener('click',()=>{
   $('vok').hidden=true;
-  if(ouvindo){window.finalizar&&finalizar(sess);return}
   if(!SR){toast('Este aparelho não liberou o microfone para o app.');return}
-  soltar(rec);rec=null;
-  const id=++sess;let texto='',feito=false;
-  const r=new SR();rec=r;r.lang='pt-BR';r.interimResults=true;r.maxAlternatives=1;r.continuous=false;
-  window.finalizar=k=>{if(k!==id||feito)return;feito=true;pararMic();soltar(r);if(rec===r)rec=null;
-    if(texto.trim())aplicarFala(texto.trim());else toast('Não ouvi nada. Toque no microfone e fale de novo.')};
-  r.onresult=e=>{clearTimeout(maxTimer);maxTimer=setTimeout(()=>finalizar(id),15000);let t='';for(let i=0;i<e.results.length;i++)t+=e.results[i][0].transcript;texto=t;
-    $('miclbl').textContent='“'+t+'”';
-    clearTimeout(silTimer);silTimer=setTimeout(()=>finalizar(id),1500);
-    if(e.results[e.results.length-1].isFinal){clearTimeout(silTimer);silTimer=setTimeout(()=>finalizar(id),400)}};
-  r.onerror=e=>{if(e.error==='no-speech'||e.error==='aborted'){finalizar(id);return}
-    feito=true;pararMic();soltar(r);
-    toast(e.error==='not-allowed'||e.error==='service-not-allowed'?'Permita o microfone para o app nos Ajustes do iPhone.':'O microfone falhou. Toque e fale de novo.')};
-  r.onend=()=>finalizar(id);
-  try{r.start()}catch(e){feito=true;soltar(r);pararMic();toast('O microfone falhou. Toque e fale de novo.');return}
-  ouvindo=true;$('mic').classList.add('on');$('miclbl').textContent='Ouvindo… fale agora';
-  // se em 7 s nada for captado, libera o microfone e avisa (evita ficar travado)
-  maxTimer=setTimeout(()=>finalizar(id),texto?15000:7000);
+  if(ligado){ligado=false;clearTimeout(silTimer);processar();try{rec.stop()}catch(e){}micUI();return}
+  if(!rec)rec=criar();
+  feitoAte=0;ultimo='';
+  try{rec.start()}catch(e){try{rec.abort()}catch(_){}rec=criar();try{rec.start()}catch(_){toast('O microfone falhou. Feche e abra o app.');return}}
+  ligado=true;micUI();
 });
 // atalho: abrir o app com ?falar=frase já preenche
 {const u=new URLSearchParams(location.search).get('falar');if(u){history.replaceState(null,'',location.pathname);setTimeout(()=>aplicarFala(u),50)}}
