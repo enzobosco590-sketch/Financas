@@ -1,0 +1,13 @@
+<!DOCTYPE html><html lang="pt-BR"><meta charset="utf-8"><title>Teste voz</title>
+<pre id="o">carregando…</pre>
+<script type="module">
+import {transcrever} from './whisper.js';
+const o=document.getElementById('o');const log=t=>{o.textContent+='\n'+t;console.log(t)};
+const h=location.hash.slice(1);
+if(!h){log('sem áudio no endereço')}else{
+  const b=atob(decodeURIComponent(h));const n=b.length/2,a=new Float32Array(n);
+  for(let i=0;i<n;i++){let v=b.charCodeAt(2*i)|(b.charCodeAt(2*i+1)<<8);if(v>32767)v-=65536;a[i]=v/32768}
+  const t0=performance.now();
+  transcrever(a,p=>{o.textContent='baixando '+p+'%'}).then(t=>log('TEXTO: '+t+'  ('+Math.round(performance.now()-t0)+' ms)')).catch(e=>log('ERRO: '+e));
+}
+</script></html>
