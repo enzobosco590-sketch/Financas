@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Horário Marcado</title>
+<meta name="theme-color" content="#1f1b3a">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Horário Marcado">
+<style>
+:root{--bg:#f6f5fb;--card:#fff;--ink:#1f1b3a;--mut:#6b6785;--line:#e6e3f1;--acc:#7c3aed;--acc2:#ede7fe;--ok:#15803d;--okb:#dcfce7;--bad:#b91c1c;--badb:#fee2e2;--warn:#a16207;--warnb:#fef3c7;--r:14px}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;-webkit-tap-highlight-color:transparent}
+button,input,select,textarea{font:inherit;color:inherit}
+.wrap{max-width:640px;margin:0 auto;padding:16px 16px calc(96px + env(safe-area-inset-bottom))}
+header.top{background:var(--ink);color:#fff;padding:calc(14px + env(safe-area-inset-top)) 16px 14px}
+header.top .in{max-width:640px;margin:0 auto;display:flex;align-items:center;gap:10px}
+header.top h1{font-size:18px;margin:0;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+header.top .btn.ghost{color:#fff;border-color:#fff5}
+header.top small{opacity:.7;display:block;font-size:12px;font-weight:400}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:14px;margin:0 0 12px}
+h2{font-size:17px;margin:18px 0 10px}
+h3{font-size:15px;margin:0 0 6px}
+.mut{color:var(--mut);font-size:14px}
+.row{display:flex;gap:8px;align-items:center}
+.row.wrapx{flex-wrap:wrap}
+.grow{flex:1;min-width:0}
+.btn{border:0;border-radius:12px;padding:11px 14px;background:var(--acc);color:#fff;font-weight:600;cursor:pointer}
+.btn.sec{background:var(--acc2);color:var(--acc)}
+.btn.ghost{background:transparent;border:1px solid var(--line);color:var(--ink)}
+.btn.wa{background:#16a34a}
+.btn.red{background:var(--badb);color:var(--bad)}
+.btn.sm{padding:7px 10px;font-size:14px;border-radius:10px}
+.btn.full{width:100%;padding:14px}
+.btn:disabled{opacity:.45}
+input,select,textarea{width:100%;padding:11px 12px;border:1px solid var(--line);border-radius:10px;background:#fff}
+label{display:block;font-size:13px;color:var(--mut);margin:10px 0 4px}
+.pill{display:inline-block;padding:3px 9px;border-radius:99px;font-size:12px;font-weight:600}
+.p-ok{background:var(--okb);color:var(--ok)}.p-bad{background:var(--badb);color:var(--bad)}.p-warn{background:var(--warnb);color:var(--warn)}.p-acc{background:var(--acc2);color:var(--acc)}.p-mut{background:#eee;color:#555}
+.opt{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:#fff;border:1.5px solid var(--line);border-radius:var(--r);padding:14px;margin:0 0 10px;cursor:pointer}
+.opt.on{border-color:var(--acc);background:var(--acc2)}
+.opt b{display:block}
+.days{display:flex;gap:8px;overflow-x:auto;padding:2px 0 10px;scrollbar-width:none}
+.day{flex:0 0 62px;text-align:center;border:1.5px solid var(--line);background:#fff;border-radius:12px;padding:8px 0;cursor:pointer}
+.day b{display:block;font-size:20px}.day small{font-size:12px;color:var(--mut)}
+.day.on{border-color:var(--acc);background:var(--acc);color:#fff}.day.on small{color:#e9ddff}
+.day.off{opacity:.35;pointer-events:none}
+.slots{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.slot{border:1.5px solid var(--line);background:#fff;border-radius:10px;padding:10px 0;text-align:center;font-weight:600;cursor:pointer}
+.slot.on{background:var(--acc);border-color:var(--acc);color:#fff}
+.steps{display:flex;gap:6px;margin:4px 0 14px}.steps i{flex:1;height:4px;border-radius:4px;background:var(--line)}.steps i.on{background:var(--acc)}
+nav.tabs{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid var(--line);display:flex;justify-content:center;padding:6px 4px calc(6px + env(safe-area-inset-bottom));z-index:5}
+nav.tabs button{flex:1;max-width:110px;border:0;background:none;padding:6px 0;font-size:11px;color:var(--mut);cursor:pointer}
+nav.tabs button span{display:block;font-size:20px;line-height:1.2}
+nav.tabs button.on{color:var(--acc);font-weight:700}
+.appt{display:flex;gap:12px;border-left:4px solid var(--acc)}
+.appt .t{font-weight:700;min-width:52px}
+.appt.st-concluido{border-left-color:var(--ok)}.appt.st-faltou{border-left-color:var(--bad)}.appt.st-cancelado{opacity:.55;border-left-color:#aaa}.appt.st-bloqueio{border-left-color:#999;background:#f3f3f3}
+.acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.kpis{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.kpi{background:#fff;border:1px solid var(--line);border-radius:var(--r);padding:12px}
+.kpi b{display:block;font-size:22px}
+.bar{height:8px;background:var(--acc2);border-radius:8px;overflow:hidden}.bar i{display:block;height:100%;background:var(--acc)}
+.toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 16px;border-radius:10px;font-size:14px;z-index:20;opacity:0;transition:.2s;pointer-events:none}
+.toast.on{opacity:1}
+.modal{position:fixed;inset:0;background:rgba(20,16,40,.45);display:flex;align-items:flex-end;justify-content:center;z-index:10}
+.modal .sheet{background:#fff;width:100%;max-width:640px;border-radius:18px 18px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom));max-height:90vh;overflow:auto}
+.hero{text-align:center;padding:10px 0 4px}
+.hero .logo{width:64px;height:64px;border-radius:16px;margin:0 auto 8px;background:var(--ink);color:#fff;display:flex;align-items:center;justify-content:center;font-size:30px}
+.demo{background:var(--warnb);color:var(--warn);font-size:13px;padding:8px 12px;border-radius:10px;margin-bottom:12px}
+.chk{display:flex;gap:6px;flex-wrap:wrap}.chk label{margin:0;display:flex;gap:4px;align-items:center;border:1px solid var(--line);border-radius:8px;padding:6px 8px;color:var(--ink)}
+.chk input{width:auto}
+a{color:var(--acc)}
+.linkbox{font-family:ui-monospace,Menlo,monospace;font-size:13px;background:var(--acc2);padding:10px;border-radius:10px;word-break:break-all}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div class="toast" id="toast"></div>
+<script src="app.js"></script>
+</body>
+</html>
