@@ -116,6 +116,11 @@ dialog form{padding:20px}
 .tabs button span{font-size:21px;line-height:1}
 .tabs button[aria-current=page]{color:var(--ink);background:var(--soft)}
 .tabs .add span{width:44px;height:44px;border-radius:50%;background:var(--acc);color:var(--accink);display:grid;place-items:center;font-size:28px;margin-top:-18px;box-shadow:0 6px 16px #0003}
+.mic{width:100%;display:flex;align-items:center;justify-content:center;gap:10px;min-height:56px;border:0;border-radius:16px;margin-bottom:6px;font-weight:600;font-size:16px;background:var(--ink);color:var(--bg);padding:8px 14px;text-align:center}
+.mic svg{width:22px;height:22px;flex:0 0 auto}
+.mic.on{background:var(--acc);color:var(--accink);animation:pul 1.2s infinite}
+@keyframes pul{50%{opacity:.75}}
+.michint{font-size:13px;color:var(--mute);margin:0 4px 14px;text-align:center}
 .page{display:none}.page.on{display:block}
 .pill{display:inline-block;font-size:12px;border-radius:999px;padding:1px 8px;background:var(--soft);color:var(--mute);font-weight:600;margin-left:4px;vertical-align:middle}
 .prog{height:6px;border-radius:3px;background:var(--soft);overflow:hidden;margin-top:4px}.prog i{display:block;height:100%;background:var(--ok)}
@@ -123,6 +128,7 @@ dialog form{padding:20px}
 .kv .num{white-space:nowrap}
 .kv>span:first-child{flex:1 1 auto;overflow-wrap:anywhere}.kv>span:last-child{flex:0 0 auto}
 .band .wrap>div{overflow:hidden}
+.gp{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--line)}.gp a{flex:0 0 auto;min-height:40px;display:flex;align-items:center;text-decoration:none;border:1px solid var(--line);border-radius:12px;padding:0 12px;color:var(--ink);font-weight:600;font-size:14px}.gp span{overflow-wrap:anywhere}
 .bk{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}.bk .ghost{flex:1 1 160px}
 #toast{position:fixed;left:50%;bottom:calc(90px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--bg);border-radius:14px;padding:8px 8px 8px 16px;display:none;align-items:center;gap:12px;box-shadow:0 8px 30px #0004;z-index:9;max-width:calc(100vw - 24px)}
 #toast.on{display:flex}
@@ -149,6 +155,8 @@ dialog form{padding:20px}
 <section class="page on" id="p-mes">
   <div class="grid">
     <div>
+      <button type="button" class="mic" id="mic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg><span id="miclbl">Falar: cadastrar ou quitar conta</span></button>
+      <p class="michint">Ex.: “condomínio 650 todo dia 5” · “IPVA do Onix 900 em 3 vezes em janeiro” · “paguei a luz 287”</p>
       <div id="alerts"></div>
       <div class="card"><h2>Contas do mês</h2><div id="list"></div></div>
     </div>
@@ -207,7 +215,13 @@ dialog form{padding:20px}
         </select>
       </div>
       <div class="card">
-        <h2>Lembretes no Calendário</h2>
+        <h2>Google Agenda</h2>
+        <p class="note">Cada conta vira um lembrete que se repete sozinho no Google Agenda (todo mês, todo ano, ou até a última parcela). O app abre o Google Agenda já preenchido: é só tocar em Salvar. O aviso segue as notificações padrão da sua agenda.</p>
+        <label class="ck"><input type="checkbox" id="gask"> Perguntar ao salvar uma conta nova ou mudar a data</label>
+        <div id="gpend"></div>
+      </div>
+      <div class="card">
+        <h2>Calendário do iPhone</h2>
         <p class="note">Cria um arquivo com os vencimentos dos próximos 12 meses, com aviso 1 dia antes às 9h. No iPhone, abra e toque em "Adicionar tudo" para ir para o app Calendário. Se mudar as contas, gere de novo (apague o calendário antigo antes para não duplicar).</p>
         <div class="bk"><button class="ghost" id="ics" type="button">Gerar lembretes</button></div>
       </div>
@@ -266,6 +280,7 @@ dialog form{padding:20px}
   <p class="hint danger" id="ferr" role="alert"></p>
   <div class="acts">
     <button class="go" type="submit" id="fsave">Salvar conta</button>
+    <a class="ghost" id="fgcal" target="_blank" rel="noopener" hidden style="display:none;align-items:center;justify-content:center;text-decoration:none;flex:1 1 100%">📅 Pôr na Google Agenda</a>
     <button class="ghost" type="button" id="fend" hidden>Encerrar a partir deste mês</button>
     <button class="ghost danger" type="button" id="fdel" hidden>Excluir</button>
   </div>
@@ -283,11 +298,18 @@ dialog form{padding:20px}
   <div class="acts"><button class="go" type="submit" id="psave">Marcar como pago</button></div>
 </form></dialog>
 
+<dialog id="adlg"><form method="dialog" style="padding:20px">
+  <div class="dh"><h2 style="margin:0">Pôr na agenda?</h2><button class="x" value="no" aria-label="Fechar">✕</button></div>
+  <p class="note" id="atxt"></p>
+  <div class="acts"><a class="go" id="ago" target="_blank" rel="noopener" style="display:flex;align-items:center;justify-content:center;text-decoration:none">📅 Abrir Google Agenda</a><button class="ghost" value="no" style="flex:1 1 100%">Agora não</button><button class="ghost danger" type="button" id="aundo" hidden style="flex:1 1 100%">Desfazer cadastro</button></div>
+</form></dialog>
+
 <div id="toast" role="status"><span id="tmsg"></span><button id="tundo" type="button">Desfazer</button></div>
 
+<script src="voz.js"></script>
 <script>
 {
-const VER=2;
+const VER=4;
 // trava o zoom de pinça e de toque duplo (iPhone ignora user-scalable=no)
 ['gesturestart','gesturechange','gestureend'].forEach(t=>document.addEventListener(t,e=>e.preventDefault(),{passive:false}));
 document.addEventListener('touchmove',e=>{if(e.touches.length>1)e.preventDefault()},{passive:false});
@@ -524,6 +546,11 @@ function renderMais(){
   $('store').textContent=`${n} ${n===1?'conta guardada':'contas guardadas'} neste aparelho${persisted?' (armazenamento protegido)':''}. `+
     (lb?(dias===0?'Último backup: hoje.':dias===1?'Último backup: ontem.':`Último backup: há ${dias} dias.`):'Você ainda não fez backup.');
   $('ver').textContent='versão '+VER;
+  $('gask').checked=S.cfg.gask!==false;
+  const cur=today().slice(0,7);
+  const pend=Object.values(S.contas).filter(c=>c.kind!=='receber'&&!c.gcal&&!(c.fim&&c.fim<cur)&&!(+c.rep===0&&ymAdd(c.inicio,(+c.par||1)-1)<cur)).sort((a,b)=>a.nome.localeCompare(b.nome));
+  $('gpend').innerHTML=pend.length?`<h3><span>Ainda fora da agenda (${pend.length})</span></h3>`+pend.map(c=>`<div class="gp"><span>${ICON[c.cat]||''} ${esc(c.nome)}</span><a href="${esc(gcalUrl(c))}" target="_blank" rel="noopener" data-g="${c.id}">Pôr na agenda</a></div>`).join('')
+    :(Object.keys(S.contas).length?'<p class="note" style="margin-top:10px">✅ Todas as contas a pagar já foram para a agenda.</p>':'');
 }
 
 // ---------- navegação ----------
@@ -601,6 +628,8 @@ function openForm(c){
   $('fbem').value=c?(c.bem||''):'';$('fauto').checked=!!(c&&c.auto);$('fobs').value=c?(c.obs||''):'';
   $('bemlist').innerHTML=[...new Set(Object.values(S.contas).map(x=>x.bem).filter(Boolean))].map(b=>`<option value="${esc(b)}">`).join('');
   setKind(c?c.kind:'pagar',c?c.cat:null);repUI();
+  const gb=$('fgcal');gb.hidden=!c||c.kind==='receber';gb.style.display=gb.hidden?'none':'flex';
+  if(!gb.hidden){gb.href=gcalUrl(c);gb.textContent=c.gcal?'📅 Pôr de novo na Google Agenda':'📅 Pôr na Google Agenda'}
   $('dlg').showModal();if(!c)$('dlg').querySelector('.sug').scrollTop=0;
 }
 $('fx').addEventListener('click',()=>$('dlg').close());
@@ -614,7 +643,13 @@ $('f').addEventListener('submit',e=>{
   const c=Object.assign({},editing||{id:uid(),criado:Date.now()},{kind,nome,valor:v,var:$('fvar').checked,rep,par,inicio:dt.slice(0,7),dia:+dt.slice(8),
     cat:$('fcat').value,who:fwho,bem:$('fbem').value.trim(),auto:$('fauto').checked,obs:$('fobs').value.trim()});
   const prev=editing?JSON.parse(JSON.stringify(editing)):null;
+  const mudou=!prev||['inicio','dia','rep','par','nome','valor'].some(k=>prev[k]!==c[k]);
+  if(prev&&mudou&&prev.gcal){c.gcal=0}
   S.contas[c.id]=c;persist();$('dlg').close();render();
+  if(c.kind!=='receber'&&mudou&&S.cfg.gask!==false&&(!prev||prev.gcal)){
+    askAgenda(c);
+    if(prev&&prev.gcal)$('atxt').textContent+=' Apague o lembrete antigo dela na agenda.';
+    return}
   toast(prev?'Conta atualizada':`${nome} cadastrada`,()=>{if(prev)S.contas[c.id]=prev;else delete S.contas[c.id];persist();render()});
 });
 $('fdel').addEventListener('click',()=>{
@@ -628,6 +663,141 @@ $('fend').addEventListener('click',()=>{
   if(!confirm(`Encerrar "${c.nome}"? Ela deixa de aparecer a partir de ${ymLabel(ym)}; os meses anteriores ficam guardados.`))return;
   c.fim=fim;persist();$('dlg').close();render();toast(`${c.nome} encerrada`,()=>{c.fim=old;persist();render()});
 });
+
+// ---------- Google Agenda ----------
+const ymd=s=>s.replace(/-/g,'');
+function rrule(c){
+  const f=+c.rep,p=Math.max(1,+c.par||1),d=+c.dia||1;
+  const dayM=d>=31?'BYMONTHDAY=-1':d>28?'BYMONTHDAY='+Array.from({length:d-27},(_,i)=>28+i).join(',')+';BYSETPOS=-1':'BYMONTHDAY='+d;
+  const until=c.fim?';UNTIL='+ymd(c.fim+'-'+pad(dim(c.fim))):'';
+  if(f===0)return p>1?`FREQ=MONTHLY;COUNT=${p};${dayM}`:'';
+  if(f===1)return `FREQ=MONTHLY;${dayM}${until}`;
+  const m0=+c.inicio.slice(5),ms=new Set();
+  for(let k=0;k<12/f;k++)for(let j=0;j<Math.min(p,f);j++)ms.add((m0-1+k*f+j)%12+1);
+  return `FREQ=YEARLY;BYMONTH=${[...ms].sort((a,b)=>a-b).join(',')};BYMONTHDAY=${d>28?-1:d}${until}`;
+}
+function gcalUrl(c){
+  const ini=c.inicio+'-'+pad(Math.min(c.dia,dim(c.inicio)));
+  const nx=new Date(ini+'T12:00');nx.setDate(nx.getDate()+1);
+  const fim=nx.getFullYear()+pad(nx.getMonth()+1)+pad(nx.getDate());
+  const par=+c.par>1&&+c.rep!==1?` (${+c.rep===0?c.par+' parcelas':c.par+'x'})`:'';
+  const q=new URLSearchParams({action:'TEMPLATE',text:'💸 Vence: '+c.nome+' · '+(c.var?'~':'')+brl(c.valor)+par,dates:ymd(ini)+'/'+fim,
+    details:[c.cat,c.bem,'Quem paga: '+who(c.who),c.auto?'Débito automático':'',c.obs].filter(Boolean).join('\n')+'\n\nLembrete criado pelo app Contas da casa'});
+  const r=rrule(c);if(r)q.set('recur','RRULE:'+r);
+  return 'https://calendar.google.com/calendar/render?'+q.toString();
+}
+const markG=c=>{c.gcal=Date.now();persist();setTimeout(()=>{if(page==='mais')renderMais()},800)};
+let gconta=null;
+let aUndo=null;
+function askAgenda(c,undo){gconta=c;aUndo=undo||null;$('aundo').hidden=!undo;$('atxt').textContent=`Abre o Google Agenda com "${c.nome}" no dia ${c.dia}, ${freqTxt(c).replace(/, dia \d+$/,'')}. Lá é só tocar em Salvar.`;
+  $('ago').href=gcalUrl(c);$('adlg').showModal()}
+$('aundo').addEventListener('click',()=>{if(aUndo)aUndo();aUndo=null;$('adlg').close();toast('Cadastro desfeito')});
+$('ago').addEventListener('click',()=>{if(gconta)markG(gconta);setTimeout(()=>$('adlg').close(),300)});
+$('fgcal').addEventListener('click',()=>{if(editing)markG(S.contas[editing.id]||editing)});
+$('gask').addEventListener('change',()=>{S.cfg.gask=$('gask').checked;persist()});
+$('gpend').addEventListener('click',e=>{const a=e.target.closest('[data-g]');if(a)markG(S.contas[a.dataset.g])});
+
+// ---------- voz ----------
+const nrm=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+const SUGL=Object.entries(SUG).flatMap(([k,l])=>l.map(x=>({nome:x[0],cat:x[1],rep:x[2],par:x[3]||1,mes:x[4]||0,var:!!x[5],kind:k})));
+function guessCat(nome,kind){const n=nrm(nome);
+  if(kind==='receber')return /salario|ferias|13/.test(n)?'Salário':/aluguel/.test(n)?'Aluguel recebido':/vale|beneficio/.test(n)?'Benefícios':'Renda extra';
+  const G=[[/escola|faculdade|curso|mensalidade escolar|material/,'Educação'],[/carro|moto|ipva|combustivel|gasolina|oficina|mecanico|pneu|estacionamento|pedagio|multa/,'Veículos'],
+    [/aluguel|condominio|casa|apartamento|reforma|moveis|diarista|faxina/,'Moradia'],[/luz|agua|gas|internet|celular|telefone/,'Contas de consumo'],
+    [/medico|remedio|farmacia|plano|seguro|dentista|academia|exame|terapia/,'Saude e seguros'],[/imposto|taxa|tributo|iptu|irpf|inss|das/,'Impostos e taxas'],
+    [/cartao|emprestimo|parcela|divida|financiamento|consorcio|boleto/,'Cartões e dívidas'],[/netflix|spotify|assinatura|streaming|disney|prime|youtube/,'Assinaturas'],
+    [/pet|cachorro|gato|racao|veterinario/,'Pets'],[/crianca|filho|filha|creche|fralda|bebe|baba/,'Filhos']];
+  for(const [re,c] of G)if(re.test(n))return c==='Saude e seguros'?'Saúde e seguros':c;return 'Outros'}
+function aplicarFala(texto){
+  const contas=Object.values(S.contas);
+  const r=window.parseConta(texto,{sug:SUGL,contas:contas.map(c=>({id:c.id,nome:c.nome})),p2:S.cfg.p2});
+  const t=today(),cur=t.slice(0,7);
+  if(r.quitar){
+    let c=r.conta?S.contas[r.conta]:null;
+    if(!c&&r.sug)c=contas.find(x=>nrm(x.nome)===nrm(r.sug.nome));
+    if(c){
+      let k=ym;if(!occ(c,k)&&occ(c,cur))k=cur;
+      // ainda não vence neste mês: quita a próxima (pagamento adiantado)
+      if(!occ(c,k))for(let i=1;i<=3;i++){const n=ymAdd(cur,i);if(occ(c,n)&&!S.pays[payKey(c.id,n)]){k=n;break}}
+      if(!occ(c,k)){toast(`${c.nome} não vence em ${ymLabel(k)}`);return}
+      const pk=payKey(c.id,k);if(S.pays[pk]){toast(`${c.nome} já estava ${c.kind==='receber'?'recebida':'paga'} em ${ymLabel(k)}`);return}
+      const d=r.dataPg?r.dataPg.getFullYear()+'-'+pad(r.dataPg.getMonth()+1)+'-'+pad(r.dataPg.getDate()):(k===cur?t:occ(c,k).venc);
+      S.pays[pk]={v:r.valor||c.valor,d};persist();ym=k;if(page!=='mes')go('mes');else render();
+      toast(`✓ ${c.nome} ${c.kind==='receber'?'recebida':'paga'} · ${brl(r.valor||c.valor)}`,()=>{delete S.pays[pk];persist();render()});return}
+    if(r.valor&&r.nome){
+      const kind=r.receber?'receber':'pagar',d=+t.slice(8);
+      const n={id:uid(),criado:Date.now(),kind,nome:r.nome,valor:r.valor,var:false,rep:0,par:1,inicio:cur,dia:d,cat:(r.sug&&r.sug.cat)||guessCat(r.nome,kind),who:r.who||'casal',bem:r.bem||'',auto:false,obs:'Lançada por voz'};
+      S.contas[n.id]=n;S.pays[payKey(n.id,cur)]={v:r.valor,d:t};persist();ym=cur;if(page!=='mes')go('mes');else render();
+      toast(`✓ ${n.nome} · ${brl(r.valor)} (conta avulsa, já paga)`,()=>{delete S.contas[n.id];delete S.pays[payKey(n.id,cur)];persist();render()});return}
+    toast(`Não achei essa conta: “${texto}”. Fale o nome como está cadastrada.`);return;
+  }
+  if(!r.nome){toast(`Não entendi: “${texto}”. Fale o nome, o valor e o dia.`);return}
+  const sg=r.sug;
+  const kind=r.receber||(sg&&sg.kind==='receber')?'receber':'pagar';
+  // conta que já existe com o mesmo nome: atualiza o que foi falado
+  const ex=contas.find(x=>nrm(x.nome)===nrm(r.nome)&&(!r.bem||nrm(x.bem)===nrm(r.bem)));
+  let rep=r.rep??(r.parcelado?(sg&&sg.rep===12?12:0):(ex?+ex.rep:sg?sg.rep:1));
+  let par=r.par||(ex&&r.rep==null?+ex.par:sg&&r.rep==null?sg.par:1);if(rep===1)par=1;
+  const dia=r.dia||(ex?ex.dia:10),mes=r.mes||(!ex&&sg&&sg.mes)||0;
+  let inicio;
+  if(mes){let y=+t.slice(0,4);if(r.anoQueVem)y++;else if(mes<+t.slice(5,7)||(mes===+t.slice(5,7)&&dia<+t.slice(8)))y++;inicio=y+'-'+pad(mes)}
+  else if(ex&&!r.dia)inicio=ex.inicio;
+  else inicio=dia>=+t.slice(8)?cur:ymAdd(cur,1);
+  if(r.valor==null&&!ex){
+    openForm(null);setKind(kind,(sg&&sg.cat)||guessCat(r.nome,kind));$('fnome').value=r.nome;$('frep').value=String(rep);$('fpar').value=par;
+    $('fdata').value=inicio+'-'+pad(Math.min(dia,dim(inicio)));$('fvar').checked=!!(r.var||(sg&&sg.var));$('fbem').value=r.bem||'';if(r.who){fwho=r.who;setKind(kind,$('fcat').value)}
+    repUI();$('ferr').textContent='Faltou o valor: digite e toque em Salvar.';$('fval').focus();return}
+  const prev=ex?JSON.parse(JSON.stringify(ex)):null;
+  const c=Object.assign({},ex||{id:uid(),criado:Date.now(),cat:(sg&&sg.cat)||guessCat(r.nome,kind),who:'casal',bem:'',obs:'',auto:false,var:false},
+    {kind,nome:ex?ex.nome:r.nome,rep,par,inicio,dia});
+  if(r.valor!=null)c.valor=r.valor;if(r.var||(!ex&&sg&&sg.var))c.var=true;if(r.who)c.who=r.who;if(r.bem)c.bem=r.bem;if(r.auto)c.auto=true;
+  if(prev&&prev.gcal&&['inicio','dia','rep','par','valor'].some(k=>prev[k]!==c[k]))c.gcal=0;
+  S.contas[c.id]=c;persist();if(page!=='mes')go('mes');else render();
+  const undo=()=>{if(prev)S.contas[c.id]=prev;else delete S.contas[c.id];persist();render()};
+  const msg=`✓ ${c.nome} ${prev?'atualizada':'cadastrada'} · ${c.var?'~':''}${brl(c.valor)} · ${freqTxt(c)}${c.bem?' · '+c.bem:''}`;
+  if(c.kind!=='receber'&&S.cfg.gask!==false&&(!prev||(prev.gcal&&!c.gcal))){askAgenda(c,undo);$('atxt').textContent=msg+'. '+$('atxt').textContent;return}
+  toast(msg,undo);
+}
+window.aplicarFala=aplicarFala;
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+// Voz em duas camadas (igual ao app de finanças): reconhecimento do iPhone só uma vez por abertura
+// (nunca é parado, o botão só pausa/retoma); depois entra o Whisper rodando no aparelho.
+let rec=null,sessao=false,ligado=false,fresco=true,feitoAte=0,ultimo='',silTimer=null,gravando=false,wh=null;
+function micUI(t){$('mic').classList.toggle('on',ligado||gravando);$('miclbl').textContent=t||(ligado?'Ouvindo… fale (toque para pausar)':'Falar: cadastrar ou quitar conta')}
+function processar(){const novo=ultimo.slice(feitoAte).trim();feitoAte=ultimo.length;if(novo&&ligado)aplicarFala(novo)}
+function criar(){
+  const r=new SR();r.lang='pt-BR';r.interimResults=true;r.continuous=true;r.maxAlternatives=1;
+  r.onstart=()=>{sessao=true};
+  r.onresult=e=>{sessao=true;let tx='';for(let i=0;i<e.results.length;i++)tx+=e.results[i][0].transcript+' ';
+    if(tx.length<feitoAte)feitoAte=0;ultimo=tx;
+    if(!ligado){feitoAte=tx.length;return}
+    const parcial=tx.slice(feitoAte).trim();if(parcial)micUI('“'+parcial+'”');
+    clearTimeout(silTimer);silTimer=setTimeout(()=>{processar();micUI()},1600)};
+  r.onerror=e=>{if(e.error==='not-allowed'||e.error==='service-not-allowed'){sessao=false;ligado=false;micUI();toast('Permita o microfone para o app nos Ajustes do iPhone.')}};
+  r.onend=()=>{if(rec!==r)return;clearTimeout(silTimer);processar();sessao=false;ligado=false;feitoAte=0;ultimo='';rec=null;micUI()};
+  return r;
+}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!sessao)fresco=true});
+async function usarWhisper(){
+  gravando=true;micUI('Ouvindo… fale agora');
+  try{
+    if(!wh)wh=await import('./whisper.js');
+    const audio=await wh.gravar({aoFalar:()=>micUI('Ouvindo…'),aoTerminar:()=>{gravando=false;micUI('Entendendo…')}});
+    if(!audio){micUI();toast('Não ouvi nada. Toque no microfone e fale de novo.');return}
+    const texto=await wh.transcrever(audio,p=>micUI('Preparando a voz '+p+'% (só na 1ª vez)'));
+    micUI();if(texto)aplicarFala(texto);else toast('Não entendi. Toque no microfone e fale de novo.');
+  }catch(e){gravando=false;micUI();toast(String(e&&e.name).includes('NotAllowed')?'Permita o microfone para o app nos Ajustes do iPhone.':'O microfone falhou. Toque e fale de novo.')}
+}
+$('mic').addEventListener('click',()=>{
+  if(gravando){wh&&wh.gravar.parar&&wh.gravar.parar();return}
+  if(ligado){clearTimeout(silTimer);processar();ligado=false;micUI();return}
+  if(sessao&&rec){feitoAte=ultimo.length;ligado=true;micUI();return}
+  if(SR&&fresco){fresco=false;feitoAte=0;ultimo='';
+    if(rec){const v=rec;rec=null;try{v.abort()}catch(e){}}
+    rec=criar();try{rec.start();ligado=true;micUI();return}catch(e){rec=null}}
+  usarWhisper();
+});
+{const u=new URLSearchParams(location.search).get('falar');if(u){history.replaceState(null,'',location.pathname);setTimeout(()=>aplicarFala(u),300)}}
 
 // ---------- ajustes ----------
 const saveCfg=()=>{S.cfg.p1=$('n1').value.trim()||'Pessoa 1';S.cfg.p2=$('n2').value.trim()||'Pessoa 2';S.cfg.split=$('split').value;persist()};
