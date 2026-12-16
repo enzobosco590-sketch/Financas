@@ -123,6 +123,7 @@ dialog form{padding:20px}
 .kv .num{white-space:nowrap}
 .kv>span:first-child{flex:1 1 auto;overflow-wrap:anywhere}.kv>span:last-child{flex:0 0 auto}
 .band .wrap>div{overflow:hidden}
+.gp{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--line)}.gp a{flex:0 0 auto;min-height:40px;display:flex;align-items:center;text-decoration:none;border:1px solid var(--line);border-radius:12px;padding:0 12px;color:var(--ink);font-weight:600;font-size:14px}.gp span{overflow-wrap:anywhere}
 .bk{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}.bk .ghost{flex:1 1 160px}
 #toast{position:fixed;left:50%;bottom:calc(90px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--bg);border-radius:14px;padding:8px 8px 8px 16px;display:none;align-items:center;gap:12px;box-shadow:0 8px 30px #0004;z-index:9;max-width:calc(100vw - 24px)}
 #toast.on{display:flex}
@@ -207,7 +208,13 @@ dialog form{padding:20px}
         </select>
       </div>
       <div class="card">
-        <h2>Lembretes no Calendário</h2>
+        <h2>Google Agenda</h2>
+        <p class="note">Cada conta vira um lembrete que se repete sozinho no Google Agenda (todo mês, todo ano, ou até a última parcela). O app abre o Google Agenda já preenchido: é só tocar em Salvar. O aviso segue as notificações padrão da sua agenda.</p>
+        <label class="ck"><input type="checkbox" id="gask"> Perguntar ao salvar uma conta nova ou mudar a data</label>
+        <div id="gpend"></div>
+      </div>
+      <div class="card">
+        <h2>Calendário do iPhone</h2>
         <p class="note">Cria um arquivo com os vencimentos dos próximos 12 meses, com aviso 1 dia antes às 9h. No iPhone, abra e toque em "Adicionar tudo" para ir para o app Calendário. Se mudar as contas, gere de novo (apague o calendário antigo antes para não duplicar).</p>
         <div class="bk"><button class="ghost" id="ics" type="button">Gerar lembretes</button></div>
       </div>
@@ -266,6 +273,7 @@ dialog form{padding:20px}
   <p class="hint danger" id="ferr" role="alert"></p>
   <div class="acts">
     <button class="go" type="submit" id="fsave">Salvar conta</button>
+    <a class="ghost" id="fgcal" target="_blank" rel="noopener" hidden style="display:none;align-items:center;justify-content:center;text-decoration:none;flex:1 1 100%">📅 Pôr na Google Agenda</a>
     <button class="ghost" type="button" id="fend" hidden>Encerrar a partir deste mês</button>
     <button class="ghost danger" type="button" id="fdel" hidden>Excluir</button>
   </div>
@@ -283,11 +291,17 @@ dialog form{padding:20px}
   <div class="acts"><button class="go" type="submit" id="psave">Marcar como pago</button></div>
 </form></dialog>
 
+<dialog id="adlg"><form method="dialog" style="padding:20px">
+  <div class="dh"><h2 style="margin:0">Pôr na agenda?</h2><button class="x" value="no" aria-label="Fechar">✕</button></div>
+  <p class="note" id="atxt"></p>
+  <div class="acts"><a class="go" id="ago" target="_blank" rel="noopener" style="display:flex;align-items:center;justify-content:center;text-decoration:none">📅 Abrir Google Agenda</a><button class="ghost" value="no" style="flex:1 1 100%">Agora não</button></div>
+</form></dialog>
+
 <div id="toast" role="status"><span id="tmsg"></span><button id="tundo" type="button">Desfazer</button></div>
 
 <script>
 {
-const VER=2;
+const VER=3;
 // trava o zoom de pinça e de toque duplo (iPhone ignora user-scalable=no)
 ['gesturestart','gesturechange','gestureend'].forEach(t=>document.addEventListener(t,e=>e.preventDefault(),{passive:false}));
 document.addEventListener('touchmove',e=>{if(e.touches.length>1)e.preventDefault()},{passive:false});
@@ -524,6 +538,11 @@ function renderMais(){
   $('store').textContent=`${n} ${n===1?'conta guardada':'contas guardadas'} neste aparelho${persisted?' (armazenamento protegido)':''}. `+
     (lb?(dias===0?'Último backup: hoje.':dias===1?'Último backup: ontem.':`Último backup: há ${dias} dias.`):'Você ainda não fez backup.');
   $('ver').textContent='versão '+VER;
+  $('gask').checked=S.cfg.gask!==false;
+  const cur=today().slice(0,7);
+  const pend=Object.values(S.contas).filter(c=>c.kind!=='receber'&&!c.gcal&&!(c.fim&&c.fim<cur)&&!(+c.rep===0&&ymAdd(c.inicio,(+c.par||1)-1)<cur)).sort((a,b)=>a.nome.localeCompare(b.nome));
+  $('gpend').innerHTML=pend.length?`<h3><span>Ainda fora da agenda (${pend.length})</span></h3>`+pend.map(c=>`<div class="gp"><span>${ICON[c.cat]||''} ${esc(c.nome)}</span><a href="${esc(gcalUrl(c))}" target="_blank" rel="noopener" data-g="${c.id}">Pôr na agenda</a></div>`).join('')
+    :(Object.keys(S.contas).length?'<p class="note" style="margin-top:10px">✅ Todas as contas a pagar já foram para a agenda.</p>':'');
 }
 
 // ---------- navegação ----------
@@ -601,6 +620,8 @@ function openForm(c){
   $('fbem').value=c?(c.bem||''):'';$('fauto').checked=!!(c&&c.auto);$('fobs').value=c?(c.obs||''):'';
   $('bemlist').innerHTML=[...new Set(Object.values(S.contas).map(x=>x.bem).filter(Boolean))].map(b=>`<option value="${esc(b)}">`).join('');
   setKind(c?c.kind:'pagar',c?c.cat:null);repUI();
+  const gb=$('fgcal');gb.hidden=!c||c.kind==='receber';gb.style.display=gb.hidden?'none':'flex';
+  if(!gb.hidden){gb.href=gcalUrl(c);gb.textContent=c.gcal?'📅 Pôr de novo na Google Agenda':'📅 Pôr na Google Agenda'}
   $('dlg').showModal();if(!c)$('dlg').querySelector('.sug').scrollTop=0;
 }
 $('fx').addEventListener('click',()=>$('dlg').close());
@@ -614,7 +635,13 @@ $('f').addEventListener('submit',e=>{
   const c=Object.assign({},editing||{id:uid(),criado:Date.now()},{kind,nome,valor:v,var:$('fvar').checked,rep,par,inicio:dt.slice(0,7),dia:+dt.slice(8),
     cat:$('fcat').value,who:fwho,bem:$('fbem').value.trim(),auto:$('fauto').checked,obs:$('fobs').value.trim()});
   const prev=editing?JSON.parse(JSON.stringify(editing)):null;
+  const mudou=!prev||['inicio','dia','rep','par','nome','valor'].some(k=>prev[k]!==c[k]);
+  if(prev&&mudou&&prev.gcal){c.gcal=0}
   S.contas[c.id]=c;persist();$('dlg').close();render();
+  if(c.kind!=='receber'&&mudou&&S.cfg.gask!==false&&(!prev||prev.gcal)){
+    askAgenda(c);
+    if(prev&&prev.gcal)$('atxt').textContent+=' Apague o lembrete antigo dela na agenda.';
+    return}
   toast(prev?'Conta atualizada':`${nome} cadastrada`,()=>{if(prev)S.contas[c.id]=prev;else delete S.contas[c.id];persist();render()});
 });
 $('fdel').addEventListener('click',()=>{
@@ -628,6 +655,37 @@ $('fend').addEventListener('click',()=>{
   if(!confirm(`Encerrar "${c.nome}"? Ela deixa de aparecer a partir de ${ymLabel(ym)}; os meses anteriores ficam guardados.`))return;
   c.fim=fim;persist();$('dlg').close();render();toast(`${c.nome} encerrada`,()=>{c.fim=old;persist();render()});
 });
+
+// ---------- Google Agenda ----------
+const ymd=s=>s.replace(/-/g,'');
+function rrule(c){
+  const f=+c.rep,p=Math.max(1,+c.par||1),d=+c.dia||1;
+  const dayM=d>=31?'BYMONTHDAY=-1':d>28?'BYMONTHDAY='+Array.from({length:d-27},(_,i)=>28+i).join(',')+';BYSETPOS=-1':'BYMONTHDAY='+d;
+  const until=c.fim?';UNTIL='+ymd(c.fim+'-'+pad(dim(c.fim))):'';
+  if(f===0)return p>1?`FREQ=MONTHLY;COUNT=${p};${dayM}`:'';
+  if(f===1)return `FREQ=MONTHLY;${dayM}${until}`;
+  const m0=+c.inicio.slice(5),ms=new Set();
+  for(let k=0;k<12/f;k++)for(let j=0;j<Math.min(p,f);j++)ms.add((m0-1+k*f+j)%12+1);
+  return `FREQ=YEARLY;BYMONTH=${[...ms].sort((a,b)=>a-b).join(',')};BYMONTHDAY=${d>28?-1:d}${until}`;
+}
+function gcalUrl(c){
+  const ini=c.inicio+'-'+pad(Math.min(c.dia,dim(c.inicio)));
+  const nx=new Date(ini+'T12:00');nx.setDate(nx.getDate()+1);
+  const fim=nx.getFullYear()+pad(nx.getMonth()+1)+pad(nx.getDate());
+  const par=+c.par>1&&+c.rep!==1?` (${+c.rep===0?c.par+' parcelas':c.par+'x'})`:'';
+  const q=new URLSearchParams({action:'TEMPLATE',text:'💸 Vence: '+c.nome+' · '+(c.var?'~':'')+brl(c.valor)+par,dates:ymd(ini)+'/'+fim,
+    details:[c.cat,c.bem,'Quem paga: '+who(c.who),c.auto?'Débito automático':'',c.obs].filter(Boolean).join('\n')+'\n\nLembrete criado pelo app Contas da casa'});
+  const r=rrule(c);if(r)q.set('recur','RRULE:'+r);
+  return 'https://calendar.google.com/calendar/render?'+q.toString();
+}
+const markG=c=>{c.gcal=Date.now();persist();setTimeout(()=>{if(page==='mais')renderMais()},800)};
+let gconta=null;
+function askAgenda(c){gconta=c;$('atxt').textContent=`Abre o Google Agenda com "${c.nome}" no dia ${c.dia}, ${freqTxt(c).replace(/, dia \d+$/,'')}. Lá é só tocar em Salvar.`;
+  $('ago').href=gcalUrl(c);$('adlg').showModal()}
+$('ago').addEventListener('click',()=>{if(gconta)markG(gconta);setTimeout(()=>$('adlg').close(),300)});
+$('fgcal').addEventListener('click',()=>{if(editing)markG(S.contas[editing.id]||editing)});
+$('gask').addEventListener('change',()=>{S.cfg.gask=$('gask').checked;persist()});
+$('gpend').addEventListener('click',e=>{const a=e.target.closest('[data-g]');if(a)markG(S.contas[a.dataset.g])});
 
 // ---------- ajustes ----------
 const saveCfg=()=>{S.cfg.p1=$('n1').value.trim()||'Pessoa 1';S.cfg.p2=$('n2').value.trim()||'Pessoa 2';S.cfg.split=$('split').value;persist()};
