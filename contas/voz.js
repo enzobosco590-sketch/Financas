@@ -93,7 +93,7 @@ function resumir(s){
 }
 
 // contas: lista [{id,nome}]; sug: [{nome,cat,rep,par,mes,var,kind}]; now: Date
-function parse(text,{now=new Date(),sug=[],contas=[],p2=''}={}){
+function parse(text,{now=new Date(),sug=[],contas=[],p1='',p2=''}={}){
   let t=' '+norm(text).replace(/[.,!?;:](?!\d)/g,' ').replace(/\s+/g,' ')+' ';
   t=t.replace(/\b(ok |ei |oi )?(meu )?assessor\b/g,' ');
   const r={};
@@ -120,15 +120,21 @@ function parse(text,{now=new Date(),sug=[],contas=[],p2=''}={}){
   r.var=/\b(mais ou menos|em media|cerca de|uns|umas|aproximadamente|varia|variavel|por volta de)\b/.test(t);
   r.auto=/\bdebito automatico\b/.test(t);
   // quem paga
-  if(p2&&new RegExp('\\b'+norm(p2).split(' ')[0]+'\\b').test(t))r.who='p2';
-  else if(/\b(eu pago|eu que pago|minha conta|por minha conta|fica comigo|sou eu)\b/.test(t))r.who='p1';
-  else if(/\b(casal|nos dois|dividid[oa]|meio a meio)\b/.test(t))r.who='casal';
+  // quem paga: nome da pessoa 1, da pessoa 2 ou casal (as duas juntas também contam como casal)
+  const nm=x=>x?norm(x).split(' ')[0].replace(/[^a-z0-9]/g,''):'';
+  const n1=nm(p1),n2=nm(p2),PESS='(?:(?:do|da|de|pro|pra|para|pela|pelo|o|a|e)\\s+)?';
+  const reCasal=/\b((d?o )?casal|nos dois|nos duas|os dois|as duas|a gente|em conjunto|conjunt[oa]|juntos|dividid[oa]|meio a meio|dos dois|das duas)\b/;
+  const re1=n1?new RegExp('\\b'+PESS+n1+'(?:\\s+(?:que\\s+)?paga)?\\b'):null,re2=n2?new RegExp('\\b'+PESS+n2+'(?:\\s+(?:que\\s+)?paga)?\\b'):null;
+  const h1=(re1&&re1.test(t))||/\b(eu pago|eu que pago|minha conta|por minha conta|fica comigo|sou eu|minha|meu)\b/.test(t),h2=re2&&re2.test(t);
+  if(reCasal.test(t)||(h1&&h2&&re1&&re1.test(t)))r.who='casal';else if(h2)r.who='p2';else if(h1)r.who='p1';
+  t=t.replace(new RegExp(reCasal.source,'g'),' ');if(re1)t=t.replace(new RegExp(re1.source,'g'),' ');if(re2)t=t.replace(new RegExp(re2.source,'g'),' ');
   t=t.replace(/\b(eu pago|eu que pago|por minha conta|fica comigo|meio a meio|debito automatico|mais ou menos|em media|cerca de|aproximadamente|por volta de)\b/g,' ');
   // valor
   const a=findAmount(t);if(a){r.valor=a.cents;t=t.replace(a.raw,' ')}
   // conta existente (para quitar) ou sugestão
   const nt=t;
   let alias=null;for(const [re,n] of ALIAS)if(re.test(nt)){alias=n;break}
+  if(!alias&&ALIAS[0][0].test(norm(text)))alias=ALIAS[0][1];
   const words=s=>norm(s).split(/[^a-z0-9]+/).filter(w=>w&&!STOP.has(w));
   const tw=new Set(words(nt));
   const score=nome=>{if(alias&&norm(alias)===norm(nome))return 2;const w=words(nome);if(!w.length||!tw.size)return 0;let h=0;w.forEach(x=>{if(tw.has(x)||[...tw].some(y=>y.length>3&&(y.startsWith(x)||x.startsWith(y))))h++});
@@ -142,7 +148,7 @@ function parse(text,{now=new Date(),sug=[],contas=[],p2=''}={}){
   if(r.sug){r.nome=r.sug.nome;
     const bm=nt.match(/\b(?:do|da)\s+([a-z0-9]+)\b/g)||[];
     for(const x of bm){const w=x.split(' ')[1];if(!STOP.has(w)&&!words(r.sug.nome).includes(w)&&!/^(carro|casa|moto|apartamento|apto|imovel|veiculo)$/.test(w)){r.bem=w[0].toUpperCase()+w.slice(1);break}}}
-  else{const p2n=p2?norm(p2).split(' ')[0]:'';
+  else{const p2n='';
     let x=nt.replace(/\b(paguei|quitei|quitamos|pagamos|ja pago|ja paga|foi paga|foi pago|recebi|recebemos|caiu|cadastra|cadastrar|cadastre|coloca|coloque|adiciona|anota|anotar|todo|toda|reais|real|r\$|parcelas?|prestac\w*|vezes)\b/g,' ');
     if(p2n)x=x.replace(new RegExp('\\b(a |o )?'+p2n+'( paga)?\\b','g'),' ');
     x=resumir(x);

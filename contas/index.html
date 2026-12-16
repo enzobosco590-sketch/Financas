@@ -309,7 +309,7 @@ dialog form{padding:20px}
 <script src="voz.js"></script>
 <script>
 {
-const VER=4;
+const VER=5;
 // trava o zoom de pinça e de toque duplo (iPhone ignora user-scalable=no)
 ['gesturestart','gesturechange','gestureend'].forEach(t=>document.addEventListener(t,e=>e.preventDefault(),{passive:false}));
 document.addEventListener('touchmove',e=>{if(e.touches.length>1)e.preventDefault()},{passive:false});
@@ -352,9 +352,10 @@ const MESL=['janeiro','fevereiro','março','abril','maio','junho','julho','agost
 const ymLabel=ym=>{const[y,m]=ym.split('-').map(Number);return MESL[m-1]+' '+y};
 
 // ---------- dados ----------
-let S={contas:{},pays:{},cfg:{p1:'Enzo',p2:'Pessoa 2',split:'50'}};
+let S={contas:{},pays:{},cfg:{p1:'Enzo',p2:'Júlia',split:'50'}};
 const loadLS=()=>{try{return JSON.parse(localStorage.getItem(LS))}catch(e){return null}};
 {const l=loadLS();if(l&&l.contas)S=Object.assign(S,l)}
+const fixCfg=()=>{if(!S.cfg.p2||S.cfg.p2==='Pessoa 2')S.cfg.p2='Júlia'};fixCfg();
 let persisted=false;
 const idb=new Promise(r=>{try{const q=indexedDB.open('contas-casa',1);
   q.onupgradeneeded=()=>q.result.createObjectStore('kv');
@@ -395,7 +396,7 @@ function status(x){
 function mensal(c){const f=+c.rep,p=Math.max(1,+c.par||1);if(f===0)return 0;return c.valor*Math.min(p,f)/f}
 
 // ---------- estado da tela ----------
-let page='mes',ym=today().slice(0,7),ano=+ym.slice(0,4),editing=null,kind='pagar',fwho='casal',paying=null;
+let page='mes',ym=today().slice(0,7),ano=+ym.slice(0,4),editing=null,kind='pagar',fwho='p1',paying=null;
 let undoFn=null,tTimer;
 function toast(msg,undo){$('tmsg').textContent=msg;undoFn=undo||null;$('tundo').hidden=!undo;$('toast').classList.add('on');clearTimeout(tTimer);tTimer=setTimeout(()=>$('toast').classList.remove('on'),5000)}
 $('tundo').addEventListener('click',()=>{if(undoFn)undoFn();undoFn=null;$('toast').classList.remove('on')});
@@ -621,7 +622,7 @@ function openForm(c){
   editing=c||null;$('ferr').textContent='';
   $('ftitle').textContent=c?'Editar conta':'Nova conta';
   $('sugbox').hidden=!!c;$('fdel').hidden=!c;$('fend').hidden=!c||+c.rep===0;
-  fwho=c?c.who:'casal';
+  fwho=c?c.who:'p1';
   $('fnome').value=c?c.nome:'';$('fval').value=c?fmtC(c.valor):'';$('fvar').checked=!!(c&&c.var);
   $('frep').value=c?String(c.rep):'1';$('fpar').value=c?(c.par||1):1;
   $('fdata').value=c?c.inicio+'-'+pad(c.dia):(ym===today().slice(0,7)?today():ym+'-10');
@@ -710,7 +711,7 @@ function guessCat(nome,kind){const n=nrm(nome);
   for(const [re,c] of G)if(re.test(n))return c==='Saude e seguros'?'Saúde e seguros':c;return 'Outros'}
 function aplicarFala(texto){
   const contas=Object.values(S.contas);
-  const r=window.parseConta(texto,{sug:SUGL,contas:contas.map(c=>({id:c.id,nome:c.nome})),p2:S.cfg.p2});
+  const r=window.parseConta(texto,{sug:SUGL,contas:contas.map(c=>({id:c.id,nome:c.nome})),p1:S.cfg.p1,p2:S.cfg.p2});
   const t=today(),cur=t.slice(0,7);
   if(r.quitar){
     let c=r.conta?S.contas[r.conta]:null;
@@ -726,7 +727,7 @@ function aplicarFala(texto){
       toast(`✓ ${c.nome} ${c.kind==='receber'?'recebida':'paga'} · ${brl(r.valor||c.valor)}`,()=>{delete S.pays[pk];persist();render()});return}
     if(r.valor&&r.nome){
       const kind=r.receber?'receber':'pagar',d=+t.slice(8);
-      const n={id:uid(),criado:Date.now(),kind,nome:r.nome,valor:r.valor,var:false,rep:0,par:1,inicio:cur,dia:d,cat:(r.sug&&r.sug.cat)||guessCat(r.nome,kind),who:r.who||'casal',bem:r.bem||'',auto:false,obs:'Lançada por voz'};
+      const n={id:uid(),criado:Date.now(),kind,nome:r.nome,valor:r.valor,var:false,rep:0,par:1,inicio:cur,dia:d,cat:(r.sug&&r.sug.cat)||guessCat(r.nome,kind),who:r.who||'p1',bem:r.bem||'',auto:false,obs:'Lançada por voz'};
       S.contas[n.id]=n;S.pays[payKey(n.id,cur)]={v:r.valor,d:t};persist();ym=cur;if(page!=='mes')go('mes');else render();
       toast(`✓ ${n.nome} · ${brl(r.valor)} (conta avulsa, já paga)`,()=>{delete S.contas[n.id];delete S.pays[payKey(n.id,cur)];persist();render()});return}
     toast(`Não achei essa conta: “${texto}”. Fale o nome como está cadastrada.`);return;
@@ -748,7 +749,7 @@ function aplicarFala(texto){
     $('fdata').value=inicio+'-'+pad(Math.min(dia,dim(inicio)));$('fvar').checked=!!(r.var||(sg&&sg.var));$('fbem').value=r.bem||'';if(r.who){fwho=r.who;setKind(kind,$('fcat').value)}
     repUI();$('ferr').textContent='Faltou o valor: digite e toque em Salvar.';$('fval').focus();return}
   const prev=ex?JSON.parse(JSON.stringify(ex)):null;
-  const c=Object.assign({},ex||{id:uid(),criado:Date.now(),cat:(sg&&sg.cat)||guessCat(r.nome,kind),who:'casal',bem:'',obs:'',auto:false,var:false},
+  const c=Object.assign({},ex||{id:uid(),criado:Date.now(),cat:(sg&&sg.cat)||guessCat(r.nome,kind),who:'p1',bem:'',obs:'',auto:false,var:false},
     {kind,nome:ex?ex.nome:r.nome,rep,par,inicio,dia});
   if(r.valor!=null)c.valor=r.valor;if(r.var||(!ex&&sg&&sg.var))c.var=true;if(r.who)c.who=r.who;if(r.bem)c.bem=r.bem;if(r.auto)c.auto=true;
   if(prev&&prev.gcal&&['inicio','dia','rep','par','valor'].some(k=>prev[k]!==c[k]))c.gcal=0;
@@ -843,7 +844,7 @@ $('ics').addEventListener('click',async()=>{
 // ---------- início ----------
 (async()=>{
   const saved=await idbGet('state');
-  if(saved&&saved.contas&&(!S.salvo||(saved.salvo||0)>=S.salvo))S=Object.assign(S,saved);
+  if(saved&&saved.contas&&(!S.salvo||(saved.salvo||0)>=S.salvo)){S=Object.assign(S,saved);fixCfg()}
   persist();render();
   try{if(navigator.storage&&navigator.storage.persist){persisted=await navigator.storage.persisted()||await navigator.storage.persist();if(page==='mais')renderMais()}}catch(e){}
 })();
