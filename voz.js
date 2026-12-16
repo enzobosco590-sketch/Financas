@@ -63,7 +63,7 @@ const OUT_WORDS=/\b(gastei|paguei|comprei|torrei|saiu|sairam|pagar|paguei|gasto|
 const CAT_OUT=[
   ['Transporte',/\b(gasolina|combustivel|abastec\w*|posto|etanol|alcool|diesel|uber|99|taxi|onibus|metro|passagem|estacionamento|pedagio|carro|moto|oficina|mecanico|ipva|bicicleta|patinete|trem)\b/],
   ['Mercado',/\b(mercado|supermercado|feira|hortifruti|atacad\w*|acougue|padaria|sacolao)\b/],
-  ['Alimentação',/\b(almoc\w*|janta\w*|jantei|cafe|lanche\w*|restaurante|ifood|pizza|hamburguer|comida|comi|lanchonete|sorvete|acai|marmita|delivery|bar|cerveja|bebida)\b/],
+  ['Alimentação',/\b(almoc\w*|janta\w*|jantei|cafe|lanche\w*|pipocas?|doces?|chocolate|salgad\w*|restaurante|ifood|pizza|hamburguer|comida|comi|lanchonete|sorvete|acai|marmita|delivery|bar|cerveja|bebida)\b/],
   ['Moradia',/\b(aluguel|condominio|iptu|casa|apartamento|reforma|moveis?|faxina|diarista)\b/],
   ['Contas',/\b(luz|energia|agua|internet|celular|telefone|gas|conta|fatura|netflix|spotify|assinatura|streaming|plano|tarifa|seguro)\b/],
   ['Saúde',/\b(farmacia|remedio\w*|medic\w*|consulta|dentista|exame|hospital|plano de saude|academia|psicolog\w*|terapia)\b/],
@@ -83,6 +83,29 @@ const PAY=[['Pix',/\bpix\b/],['Crédito',/\b(credito|cartao de credito|no cartao
 const pad=n=>String(n).padStart(2,'0');
 const iso=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
 
+// Deixa só o essencial da fala: "com pipocas, não sei o quê" -> "pipocas"
+function resumir(s){
+  s=' '+s.replace(/[.!?;:]/g,' , ')+' ';
+  // corta no primeiro "enchimento" (o que vem depois costuma ser conversa)
+  s=s.split(/,|\b(?:nao sei (?:o que|oque|o que la|direito|bem)|sei la|tipo assim|alguma coisa|qualquer coisa|e tal|essas coisas|esses negocios|um negocio|entendeu|sabe|porque|pois|so que|mas|que eu|que a gente|que nos|pra mim|pra gente|pra nos|aquela coisa|ne)\b/)
+    .map(x=>x&&x.trim()).find(x=>x&&/[a-z]{3}/.test(x.replace(/\b(com|no|na|em|de|do|da|pra|para|o|a|um|uma|e)\b/g,'')))||'';
+  s=' '+s+' ';
+  // frases de moldura
+  s=s.replace(/\b(eu\s+)?(tenho|temos|tem|tenho que|temos que|preciso|precisamos|vou|vamos|quero|queria)\s+(que\s+)?(pagar|cadastrar|anotar|lancar|colocar|por)?\b/g,' ')
+     .replace(/\b(a|uma|essa|minha|nossa)?\s*conta\s+(do|da|de|dos|das)\b/g,' ')
+     .replace(/\b(para|pra|a)\s+pagar\b/g,' ').replace(/\b(que\s+)?vence\b/g,' ')
+     .replace(/\b(sao|e|com)?\s*(as\s+)?(parcelas?|prestac\w*)\s+de\b/g,' ')
+     .replace(/\b(no\s+)?valor\s+de\b|\breferente\s+(a|ao|a os)\b/g,' ')
+     .replace(/\b(ai|tipo|entao|la|ali|aqui|rapidinho|so|ja|tambem|mesmo|agora|hoje|umas?|uns|algumas?|algum|coisas?|negocio|basicamente|praticamente|tipo)\b/g,' ')
+     .replace(/\s+/g,' ').trim()
+     .replace(/^((com|no|na|nos|nas|em|de|do|da|dos|das|pra|para|pro|por|um|uma|o|a|os|as|e|reais|real|que)\s+)+/,'')
+     .replace(/(\s+(com|no|na|nos|nas|em|de|do|da|dos|das|pra|para|por|e|reais|real|que|o|a|os|as))+$/,'').trim();
+  // no máximo 4 palavras; se passar, corta antes de uma nova oração
+  let w=s.split(' ').filter(Boolean);
+  if(w.length>4){const i=w.findIndex((x,j)=>j>=1&&/^(que|quando|pra|para|e|porque|com|pois)$/.test(x));if(i>0)w=w.slice(0,i);if(w.length>4)w=w.slice(0,4)}
+  return w.join(' ').replace(/(\s+(com|no|na|em|de|do|da|pra|para|por|e|o|a))+$/,'');
+}
+
 function parse(text,now){
   now=now||new Date();
   const orig=String(text||'').trim();
@@ -100,7 +123,7 @@ function parse(text,now){
   if(/\banteontem\b/.test(t)){d.setDate(d.getDate()-2);res.date=iso(d)}
   else if(/\bontem\b/.test(t)){d.setDate(d.getDate()-1);res.date=iso(d)}
   else{const dm=t.match(/\bdia (\d{1,2})\b/);if(dm&&+dm[1]>=1&&+dm[1]<=31){const x=new Date(now.getFullYear(),now.getMonth(),+dm[1]);if(x>now)x.setMonth(x.getMonth()-1);res.date=iso(x)}}
-  // descrição: o que sobra, sem valor, verbos e palavras de ligação
+  // descrição: só o essencial (sem valor, verbos, enchimento)
   let s=t;
   if(amt)s=s.replace(amt.raw,' ');
   s=s.replace(/\br\$\s*/g,' ')
@@ -111,6 +134,7 @@ function parse(text,now){
     .replace(/\s+/g,' ').trim()
     .replace(/^((com|no|na|nos|nas|em|de|do|da|pra|para|pro|por|um|uma|o|a|os|as|e|reais|real)\s+)+/,'')
     .replace(/(\s+(com|no|na|em|de|do|da|pra|para|por|e|reais|real))+$/,'').trim();
+  s=resumir(s).replace(/^(abasteci|abastecendo|abastecer)\b.*/,'combustível');
   if(s){
     // recupera acentos da frase original quando possível
     const words=orig.split(/\s+/);const map={};words.forEach(w=>{const k=norm(w).replace(/[^a-z0-9]/g,'');if(k&&!map[k])map[k]=w.replace(/[.,!?;:]+$/,'')});
