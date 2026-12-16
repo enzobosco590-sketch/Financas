@@ -22,7 +22,7 @@ do $$ declare sid uuid; begin
     (sid, 'Sobrancelha', 'Sobrancelha', 5, 22);
   insert into pros (salon_id, name, days, start_t, end_t, lunch_start, lunch_end) values
     (sid, 'Gabriel', '{2,3,4,5,6}', '09:00', '19:00', '12:00', '13:00'),
-    (sid, 'Igor', '{2,3,4,5,6}', '09:00', '19:00', '12:00', '13:00');
+    (sid, 'Ítalo', '{2,3,4,5,6}', '09:00', '19:00', '12:00', '13:00');
 end $$;
 -- Depois troque pelo e-mail que o Gabriel vai usar para entrar no painel:
 -- update salons set owner_email = lower('email-do-gabriel@gmail.com') where slug = 'dom-gabriel';

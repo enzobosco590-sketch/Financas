@@ -76,7 +76,28 @@ function seed() {
     }]
   };
 }
-function load() { try { DB = JSON.parse(localStorage.getItem(KEY)); } catch (e) { DB = null; } if (!DB || !DB.salons) { DB = seed(); save(); } }
+// Barbearia Dom Gabriel (Birigui): piloto. Na demonstração entra com alguns agendamentos de exemplo.
+function domGabriel() {
+  const sv = [['Barba', 'Barba', 30, 53], ['Barba', 'Pigmentação barba', 10, 25], ['Cabelo', 'Acabamento', 10, 25], ['Cabelo', 'Botox', 10, 100], ['Cabelo', 'Cabelo', 30, 55],
+    ['Combo', 'Cabelo + barba', 60, 86], ['Combo', 'Cabelo + barba + sobrancelha', 60, 100], ['Combo', 'Cabelo + sobrancelha', 30, 68], ['Combo', 'Barba + pigmentação', 30, 65], ['Combo', 'Depilação nariz + orelha', 10, 35],
+    ['Combo', '4 cabelos', 30, 170], ['Combo', '4 barbas', 30, 160], ['Combo', '2 cabelos + 4 barbas', 30, 230], ['Depilação', 'Depilação nariz', 5, 20], ['Depilação', 'Depilação orelha', 5, 20], ['Sobrancelha', 'Sobrancelha', 5, 22]]
+    .map(([cat, name, dur, price], i) => ({id: 'dg-s' + i, cat, name, dur, price, active: true}));
+  const pros = [{id: 'dg-p1', name: 'Gabriel', days: [2, 3, 4, 5, 6], start: '09:00', end: '19:00', lunchStart: '12:00', lunchEnd: '13:00', active: true},
+    {id: 'dg-p2', name: 'Ítalo', days: [2, 3, 4, 5, 6], start: '09:00', end: '19:00', lunchStart: '12:00', lunchEnd: '13:00', active: true}];
+  const appts = [], t = today();
+  const ppl = [['Lucas Martins', '18991110001'], ['Felipe Araújo', '18991110002'], ['Gustavo Reis', '18991110003'], ['Vinícius Prado', '18991110004'], ['Matheus Lopes', '18991110005']];
+  const mk = (date, time, si, pi, c, status) => appts.push({id: uid(), date, time, dur: sv[si].dur, serviceId: sv[si].id, proId: pros[pi].id, client: ppl[c][0], phone: ppl[c][1], price: sv[si].price, status, origin: 'online', created: Date.now()});
+  for (let i = 30; i >= 1; i--) { const d = addDays(t, -i), wd = parseYmd(d).getDay(); if (wd < 2) continue; mk(d, '10:00', [4, 5, 0][i % 3], i % 2, i % 5, i % 9 === 0 ? 'faltou' : 'concluido'); mk(d, '15:00', [5, 4, 6][i % 3], (i + 1) % 2, (i + 2) % 5, 'concluido'); }
+  for (let k = 0; k < 4; k++) { let d = addDays(t, k); if (parseYmd(d).getDay() < 2) continue; mk(d, '14:00', 4, 0, k % 5, 'confirmado'); mk(d, '16:00', 5, 1, (k + 1) % 5, 'confirmado'); }
+  return {id: 'dom-gabriel', slug: 'dom-gabriel', name: 'Barbearia Dom Gabriel', city: 'Birigui - SP', address: 'Rua Nilo Peçanha, 410 - Centro', logo: 'saloes/dom-gabriel-logo.jpg',
+    whatsapp: '18996482162', step: 30, minNotice: 60, maxDays: 21, active: true, plan: 79, paidUntil: addDays(t, 30), services: sv, pros, appts, blocks: []};
+}
+function load() {
+  try { DB = JSON.parse(localStorage.getItem(KEY)); } catch (e) { DB = null; }
+  if (!DB || !DB.salons) { DB = seed(); }
+  if (!DB.salons.some(s => s.slug === 'dom-gabriel')) { DB.salons.unshift(domGabriel()); localStorage.setItem(KEY + ':cur', 'dom-gabriel'); }
+  save();
+}
 function save() { localStorage.setItem(KEY, JSON.stringify(DB)); }
 const curSalonId = () => localStorage.getItem(KEY + ':cur') || DB.salons[0]?.id;
 const salon = (id = curSalonId()) => DB.salons.find(s => s.id === id) || DB.salons[0];
