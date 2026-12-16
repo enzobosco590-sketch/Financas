@@ -215,8 +215,8 @@ dialog form{padding:20px}
         </select>
       </div>
       <div class="card">
-        <h2>Google Agenda</h2>
-        <p class="note">Cada conta vira um lembrete que se repete sozinho no Google Agenda (todo mês, todo ano, ou até a última parcela). O app abre o Google Agenda já preenchido: é só tocar em Salvar. O aviso segue as notificações padrão da sua agenda.</p>
+        <h2>Lembretes na agenda</h2>
+        <p class="note">Cada conta vira um único lembrete que se repete sozinho (todo mês, todo ano, ou só até a última parcela), com aviso 3 dias antes e 1 dia antes, às 9h. No iPhone, toque em "Adicionar" e escolha a agenda do Google. Para a agenda do Google aparecer, ela precisa estar ligada no iPhone: Ajustes › Calendário › Contas › Adicionar Conta › Google (só "Calendários").</p>
         <label class="ck"><input type="checkbox" id="gask"> Perguntar ao salvar uma conta nova ou mudar a data</label>
         <div id="gpend"></div>
       </div>
@@ -280,7 +280,7 @@ dialog form{padding:20px}
   <p class="hint danger" id="ferr" role="alert"></p>
   <div class="acts">
     <button class="go" type="submit" id="fsave">Salvar conta</button>
-    <a class="ghost" id="fgcal" target="_blank" rel="noopener" hidden style="display:none;align-items:center;justify-content:center;text-decoration:none;flex:1 1 100%">📅 Pôr na Google Agenda</a>
+    <button class="ghost" type="button" id="fgcal" hidden style="flex:1 1 100%">📅 Pôr na agenda</button>
     <button class="ghost" type="button" id="fend" hidden>Encerrar a partir deste mês</button>
     <button class="ghost danger" type="button" id="fdel" hidden>Excluir</button>
   </div>
@@ -301,7 +301,7 @@ dialog form{padding:20px}
 <dialog id="adlg"><form method="dialog" style="padding:20px">
   <div class="dh"><h2 style="margin:0">Pôr na agenda?</h2><button class="x" value="no" aria-label="Fechar">✕</button></div>
   <p class="note" id="atxt"></p>
-  <div class="acts"><a class="go" id="ago" target="_blank" rel="noopener" style="display:flex;align-items:center;justify-content:center;text-decoration:none">📅 Abrir Google Agenda</a><button class="ghost" value="no" style="flex:1 1 100%">Agora não</button><button class="ghost danger" type="button" id="aundo" hidden style="flex:1 1 100%">Desfazer cadastro</button></div>
+  <div class="acts"><button class="go" type="button" id="aics">📅 Pôr na agenda (repete e avisa)</button><a class="ghost" id="ago" target="_blank" rel="noopener" style="display:flex;align-items:center;justify-content:center;text-decoration:none;flex:1 1 100%;color:var(--ink)">Abrir no site do Google Agenda</a><button class="ghost" value="no" style="flex:1 1 100%">Agora não</button><button class="ghost danger" type="button" id="aundo" hidden style="flex:1 1 100%">Desfazer cadastro</button></div>
 </form></dialog>
 
 <div id="toast" role="status"><span id="tmsg"></span><button id="tundo" type="button">Desfazer</button></div>
@@ -309,7 +309,7 @@ dialog form{padding:20px}
 <script src="voz.js"></script>
 <script>
 {
-const VER=5;
+const VER=6;
 // trava o zoom de pinça e de toque duplo (iPhone ignora user-scalable=no)
 ['gesturestart','gesturechange','gestureend'].forEach(t=>document.addEventListener(t,e=>e.preventDefault(),{passive:false}));
 document.addEventListener('touchmove',e=>{if(e.touches.length>1)e.preventDefault()},{passive:false});
@@ -550,7 +550,7 @@ function renderMais(){
   $('gask').checked=S.cfg.gask!==false;
   const cur=today().slice(0,7);
   const pend=Object.values(S.contas).filter(c=>c.kind!=='receber'&&!c.gcal&&!(c.fim&&c.fim<cur)&&!(+c.rep===0&&ymAdd(c.inicio,(+c.par||1)-1)<cur)).sort((a,b)=>a.nome.localeCompare(b.nome));
-  $('gpend').innerHTML=pend.length?`<h3><span>Ainda fora da agenda (${pend.length})</span></h3>`+pend.map(c=>`<div class="gp"><span>${ICON[c.cat]||''} ${esc(c.nome)}</span><a href="${esc(gcalUrl(c))}" target="_blank" rel="noopener" data-g="${c.id}">Pôr na agenda</a></div>`).join('')
+  $('gpend').innerHTML=pend.length?`<h3><span>Ainda fora da agenda (${pend.length})</span></h3>`+pend.map(c=>`<div class="gp"><span>${ICON[c.cat]||''} ${esc(c.nome)}</span><a href="#" data-g="${c.id}">Pôr na agenda</a></div>`).join('')
     :(Object.keys(S.contas).length?'<p class="note" style="margin-top:10px">✅ Todas as contas a pagar já foram para a agenda.</p>':'');
 }
 
@@ -629,8 +629,8 @@ function openForm(c){
   $('fbem').value=c?(c.bem||''):'';$('fauto').checked=!!(c&&c.auto);$('fobs').value=c?(c.obs||''):'';
   $('bemlist').innerHTML=[...new Set(Object.values(S.contas).map(x=>x.bem).filter(Boolean))].map(b=>`<option value="${esc(b)}">`).join('');
   setKind(c?c.kind:'pagar',c?c.cat:null);repUI();
-  const gb=$('fgcal');gb.hidden=!c||c.kind==='receber';gb.style.display=gb.hidden?'none':'flex';
-  if(!gb.hidden){gb.href=gcalUrl(c);gb.textContent=c.gcal?'📅 Pôr de novo na Google Agenda':'📅 Pôr na Google Agenda'}
+  const gb=$('fgcal');gb.hidden=!c||c.kind==='receber';
+  if(!gb.hidden)gb.textContent=c.gcal?'📅 Pôr de novo na agenda':'📅 Pôr na agenda';
   $('dlg').showModal();if(!c)$('dlg').querySelector('.sug').scrollTop=0;
 }
 $('fx').addEventListener('click',()=>$('dlg').close());
@@ -645,7 +645,7 @@ $('f').addEventListener('submit',e=>{
     cat:$('fcat').value,who:fwho,bem:$('fbem').value.trim(),auto:$('fauto').checked,obs:$('fobs').value.trim()});
   const prev=editing?JSON.parse(JSON.stringify(editing)):null;
   const mudou=!prev||['inicio','dia','rep','par','nome','valor'].some(k=>prev[k]!==c[k]);
-  if(prev&&mudou&&prev.gcal){c.gcal=0}
+  if(prev&&mudou&&prev.gcal){c.gcal=0;c.gver=(prev.gver||1)+1}
   S.contas[c.id]=c;persist();$('dlg').close();render();
   if(c.kind!=='receber'&&mudou&&S.cfg.gask!==false&&(!prev||prev.gcal)){
     askAgenda(c);
@@ -690,13 +690,34 @@ function gcalUrl(c){
 const markG=c=>{c.gcal=Date.now();persist();setTimeout(()=>{if(page==='mais')renderMais()},800)};
 let gconta=null;
 let aUndo=null;
-function askAgenda(c,undo){gconta=c;aUndo=undo||null;$('aundo').hidden=!undo;$('atxt').textContent=`Abre o Google Agenda com "${c.nome}" no dia ${c.dia}, ${freqTxt(c).replace(/, dia \d+$/,'')}. Lá é só tocar em Salvar.`;
+// um evento que se repete sozinho, com aviso 3 dias antes e 1 dia antes (às 9h)
+function icsConta(c){
+  const ini=c.inicio+'-'+pad(Math.min(c.dia,dim(c.inicio)));const nx=new Date(ini+'T12:00');nx.setDate(nx.getDate()+1);
+  const e=x=>String(x).replace(/[\\;,]/g,m=>'\\'+m).replace(/\n/g,'\\n');
+  const par=+c.par>1&&+c.rep!==1?` (${+c.rep===0?c.par+' parcelas':c.par+'x'})`:'',r=rrule(c);
+  const st=new Date().toISOString().replace(/[-:]/g,'').slice(0,15)+'Z';
+  return ['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Contas da casa//PT-BR','CALSCALE:GREGORIAN','METHOD:PUBLISH','BEGIN:VEVENT',
+    'UID:'+c.id+'-'+(c.gver||1)+'@contas-da-casa','DTSTAMP:'+st,'DTSTART;VALUE=DATE:'+ymd(ini),'DTEND;VALUE=DATE:'+nx.getFullYear()+pad(nx.getMonth()+1)+pad(nx.getDate()),
+    ...(r?['RRULE:'+r]:[]),'SUMMARY:'+e('💸 Vence: '+c.nome+' · '+(c.var?'~':'')+brl(c.valor)+par),'TRANSP:TRANSPARENT',
+    'DESCRIPTION:'+e([c.cat,c.bem,'Quem paga: '+who(c.who),c.auto?'Débito automático':'',c.obs].filter(Boolean).join('\n')+'\n\nLembrete criado pelo app Contas da casa'),
+    'BEGIN:VALARM','ACTION:DISPLAY','DESCRIPTION:'+e('Em 3 dias vence: '+c.nome),'TRIGGER:-P2DT15H','END:VALARM',
+    'BEGIN:VALARM','ACTION:DISPLAY','DESCRIPTION:'+e('Amanhã vence: '+c.nome),'TRIGGER:-PT15H','END:VALARM',
+    'END:VEVENT','END:VCALENDAR'].join('\r\n');
+}
+function abrirIcs(c){
+  const blob=new Blob([icsConta(c)],{type:'text/calendar'}),url=URL.createObjectURL(blob);
+  const a=document.createElement('a');a.href=url;a.download=nrmFile(c.nome)+'.ics';document.body.appendChild(a);a.click();
+  setTimeout(()=>{URL.revokeObjectURL(url);a.remove()},60000);
+}
+const nrmFile=s=>String(s).normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-zA-Z0-9]+/g,'-').toLowerCase()||'conta';
+function askAgenda(c,undo){gconta=c;aUndo=undo||null;$('aundo').hidden=!undo;$('atxt').textContent=`"${c.nome}" vai para a agenda no dia ${c.dia}, ${freqTxt(c).replace(/, dia \d+$/,'')}, repetindo sozinho, com aviso 3 dias antes e 1 dia antes. No iPhone toque em "Adicionar" e escolha a agenda do Google.`;
   $('ago').href=gcalUrl(c);$('adlg').showModal()}
 $('aundo').addEventListener('click',()=>{if(aUndo)aUndo();aUndo=null;$('adlg').close();toast('Cadastro desfeito')});
+$('aics').addEventListener('click',()=>{if(!gconta)return;abrirIcs(gconta);markG(gconta);setTimeout(()=>$('adlg').close(),300)});
 $('ago').addEventListener('click',()=>{if(gconta)markG(gconta);setTimeout(()=>$('adlg').close(),300)});
-$('fgcal').addEventListener('click',()=>{if(editing)markG(S.contas[editing.id]||editing)});
+$('fgcal').addEventListener('click',()=>{if(!editing)return;const c=S.contas[editing.id]||editing;abrirIcs(c);markG(c)});
 $('gask').addEventListener('change',()=>{S.cfg.gask=$('gask').checked;persist()});
-$('gpend').addEventListener('click',e=>{const a=e.target.closest('[data-g]');if(a)markG(S.contas[a.dataset.g])});
+$('gpend').addEventListener('click',e=>{const a=e.target.closest('[data-g]');if(!a)return;e.preventDefault();const c=S.contas[a.dataset.g];abrirIcs(c);markG(c)});
 
 // ---------- voz ----------
 const nrm=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
@@ -749,7 +770,7 @@ function aplicarFala(texto){
     $('fdata').value=inicio+'-'+pad(Math.min(dia,dim(inicio)));$('fvar').checked=!!(r.var||(sg&&sg.var));$('fbem').value=r.bem||'';if(r.who){fwho=r.who;setKind(kind,$('fcat').value)}
     repUI();$('ferr').textContent='Faltou o valor: digite e toque em Salvar.';$('fval').focus();return}
   const prev=ex?JSON.parse(JSON.stringify(ex)):null;
-  const c=Object.assign({},ex||{id:uid(),criado:Date.now(),cat:(sg&&sg.cat)||guessCat(r.nome,kind),who:'p1',bem:'',obs:'',auto:false,var:false},
+  const c=Object.assign({},ex||{id:uid(),criado:Date.now(),cat:(sg&&sg.cat)||((c0=>c0==='Outros'&&r.parcelado&&kind==='pagar'?'Cartões e dívidas':c0)(guessCat(r.nome,kind))),who:'p1',bem:'',obs:'',auto:false,var:false},
     {kind,nome:ex?ex.nome:r.nome,rep,par,inicio,dia});
   if(r.valor!=null)c.valor=r.valor;if(r.var||(!ex&&sg&&sg.var))c.var=true;if(r.who)c.who=r.who;if(r.bem)c.bem=r.bem;if(r.auto)c.auto=true;
   if(prev&&prev.gcal&&['inicio','dia','rep','par','valor'].some(k=>prev[k]!==c[k]))c.gcal=0;

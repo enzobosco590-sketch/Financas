@@ -101,16 +101,21 @@ function parse(text,{now=new Date(),sug=[],contas=[],p1='',p2=''}={}){
   r.quitar=/\b(paguei|quitei|quitamos|pagamos|ja pago|ja paga|foi paga|foi pago|ta paga|esta paga|recebi|recebemos|caiu o|caiu a|marca como paga?|marcar como paga?|da baixa|dar baixa|baixa n[ao])\b/.test(t);
   if(/\b(ontem)\b/.test(t)){const d=new Date(now);d.setDate(d.getDate()-1);r.dataPg=d}
   r.anoQueVem=/\bano que vem|proximo ano\b/.test(t);
+  // intervalo de meses: "de janeiro a outubro" = começa em janeiro, 10 parcelas
+  const rg=t.match(new RegExp('\\b(?:de|desde|entre)\\s+('+MESES.join('|')+')\\s+(?:a|ate|e|para)\\s+('+MESES.join('|')+')\\b'));
+  if(rg){const a=MESES.indexOf(rg[1])+1,b=MESES.indexOf(rg[2])+1;r.mes=a;r.par=((b-a+12)%12)+1;r.parcelado=r.par>1;r.intervalo=true;t=t.replace(rg[0],' ')}
   // mês
   const mm=t.match(new RegExp('\\b(?:em|de|no mes de|todo|a partir de|comeca em|comecando em)?\\s*('+MESES.join('|')+')\\b'));
-  if(mm){r.mes=MESES.indexOf(mm[1])+1;t=t.replace(mm[0],' ')}
+  if(mm&&!r.mes){r.mes=MESES.indexOf(mm[1])+1;t=t.replace(mm[0],' ')}
   // dia
-  const dm=t.match(new RegExp('\\b(?:todo |no |vence |vencimento |com vencimento |que vence )?dia ('+SEQ+')\\b'));
+  const DPRE='\\b(?:todo |no |vence |vencimento |com vencimento |que vence )?dia ';
+  const dm=t.match(new RegExp(DPRE+'(\\d{1,2})\\b'))||t.match(new RegExp(DPRE+'('+SEQ.split('\\d+|').join('')+')\\b'));
   if(dm){const n=numOf(dm[1]);if(n>=1&&n<=31){r.dia=n;t=t.replace(dm[0],' ')}}
   // parcelas
   let pm=t.match(new RegExp('\\b(?:faltam|restam|falta|resta)\\s+('+SEQ+')\\s+(?:parcelas?|meses|prestacoes)\\b'));
   if(pm){r.par=numOf(pm[1]);r.parcelado=true;t=t.replace(pm[0],' ')}
-  else{pm=t.match(new RegExp('\\b(?:em|de|parcelad[oa] em)\\s+('+SEQ+')\\s*(?:vezes|x|parcelas?|prestacoes)\\b'))||t.match(new RegExp('\\b('+SEQ+')\\s*(?:x|parcelas|prestacoes)\\b'))||t.match(/\b(\d+)x\b/);
+  else if(!r.intervalo&&(pm=t.match(new RegExp('\\b(?:por|durante|de|sao|serao)\\s+('+SEQ+')\\s+meses\\b')))){const n=numOf(pm[1]);if(n>1&&n<=480){r.par=n;r.parcelado=true;t=t.replace(pm[0],' ')}}
+  else if(!r.intervalo){pm=t.match(new RegExp('\\b(?:em|de|parcelad[oa] em)\\s+('+SEQ+')\\s*(?:vezes|x|parcelas?|prestacoes)\\b'))||t.match(new RegExp('\\b('+SEQ+')\\s*(?:x|parcelas|prestacoes)\\b'))||t.match(/\b(\d+)x\b/);
     if(pm){const n=numOf(pm[1]);if(n>1&&n<=480){r.par=n;r.parcelado=true;t=t.replace(pm[0],' ')}}}
   // repetição
   const REP=[[/\b(todo ano|todos os anos|anual|anualmente|por ano|uma vez por ano|1 vez por ano)\b/,12],[/\b(semestral|a cada (6|seis) meses|de (6|seis) em (6|seis) meses)\b/,6],
@@ -149,7 +154,7 @@ function parse(text,{now=new Date(),sug=[],contas=[],p1='',p2=''}={}){
     const bm=nt.match(/\b(?:do|da)\s+([a-z0-9]+)\b/g)||[];
     for(const x of bm){const w=x.split(' ')[1];if(!STOP.has(w)&&!words(r.sug.nome).includes(w)&&!/^(carro|casa|moto|apartamento|apto|imovel|veiculo)$/.test(w)){r.bem=w[0].toUpperCase()+w.slice(1);break}}}
   else{const p2n='';
-    let x=nt.replace(/\b(paguei|quitei|quitamos|pagamos|ja pago|ja paga|foi paga|foi pago|recebi|recebemos|caiu|cadastra|cadastrar|cadastre|coloca|coloque|adiciona|anota|anotar|todo|toda|reais|real|r\$|parcelas?|prestac\w*|vezes)\b/g,' ');
+    let x=nt.replace(/\b(comprei|compramos|peguei|pegamos|financiei|parcelei|fiz|fizemos|e uma|eh uma|uma conta|conta)\b/g,' ').replace(/\b(paguei|quitei|quitamos|pagamos|ja pago|ja paga|foi paga|foi pago|recebi|recebemos|caiu|cadastra|cadastrar|cadastre|coloca|coloque|adiciona|anota|anotar|todo|toda|reais|real|r\$|parcelas?|prestac\w*|vezes)\b/g,' ');
     if(p2n)x=x.replace(new RegExp('\\b(a |o )?'+p2n+'( paga)?\\b','g'),' ');
     x=resumir(x);
     if(x){const map={};text.split(/\s+/).forEach(w=>{const k=norm(w).replace(/[^a-z0-9]/g,'');if(k&&!map[k])map[k]=w.replace(/[.,!?;:]+$/,'')});
